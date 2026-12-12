@@ -1,0 +1,253 @@
+{
+  "artwork": {
+    "id": "new_artwork_id",
+    "title": "画作中文主标题",
+    "subtitle": "Artwork Original Title",
+    "artist": "Artist Name",
+    "year": "1500",
+    "assetBase": "./new_artwork_assets/",
+    "camRefZ": 7.2,
+    "refHeight": 4.0,
+    "baseFov": 31.5,
+    "defaultPace": 0.03,
+    "exposure": 1.06,
+    "autoKeyWhite": false
+  },
+  "audio": {
+    "src": "bgm.mp3",
+    "volume": 0.48,
+    "crossfadeSec": 2.5
+  },
+  "environment": {
+    "backgroundColor": "#0c0907",
+    "domeTop": "#110c08",
+    "domeMid": "#1e160f",
+    "domeBottom": "#090604",
+    "fogColor": "#20170f",
+    "fogDensity": 0.021,
+    "bloomStrength": 0.14,
+    "bloomRadius": 0.7,
+    "bloomThreshold": 0.86,
+    "theaterStage": {
+      "enabled": true,
+      "frameColor": "#1d140d",
+      "wingColor": "#140e09",
+      "beamOpacity": 0.042
+    },
+    "ground": {
+      "enabled": true,
+      "baseColor": "#1e140b",
+      "opacity": 0.72,
+      "zOffset": -2.5
+    },
+    "dust": {
+      "enabled": true,
+      "count": 280,
+      "color": "#f4d59c",
+      "size": 0.032,
+      "opacity": 0.36
+    }
+  },
+  "layers": [
+    {
+      "id": "L1",
+      "files": [
+        "L1_foreground.png"
+      ],
+      "z": 3.45,
+      "isBg": false,
+      "curve": 0.0,
+      "padding": 1.0,
+      "nearFade": [
+        0.18,
+        0.78
+      ]
+    },
+    {
+      "id": "L2",
+      "files": [
+        "L2_midfront.png"
+      ],
+      "z": 1.85,
+      "isBg": false,
+      "curve": 0.0,
+      "padding": 1.0,
+      "nearFade": [
+        0.18,
+        0.78
+      ]
+    },
+    {
+      "id": "L3",
+      "files": [
+        "L3_hero.png"
+      ],
+      "z": 0.0,
+      "isBg": false,
+      "curve": 0.0,
+      "padding": 1.0,
+      "nearFade": [
+        0.18,
+        0.78
+      ]
+    },
+    {
+      "id": "L4",
+      "files": [
+        "L4_midback.png"
+      ],
+      "z": -2.65,
+      "isBg": false,
+      "curve": 0.07,
+      "padding": 1.0,
+      "nearFade": [
+        0.18,
+        0.78
+      ]
+    },
+    {
+      "id": "L5",
+      "files": [
+        "L5_canopy.png"
+      ],
+      "z": -5.45,
+      "isBg": false,
+      "curve": 0.0,
+      "padding": 1.0,
+      "nearFade": [
+        0.05,
+        0.36
+      ]
+    },
+    {
+      "id": "L6",
+      "files": [
+        "L6_background.jpg"
+      ],
+      "z": -9.3,
+      "isBg": true,
+      "curve": 0.16,
+      "padding": 1.55
+    }
+  ],
+  "chapters": [
+    {
+      "id": 1,
+      "short": "01 序幕",
+      "tStart": 0.0,
+      "tJump": 0.0,
+      "act": "ACT 01 / 04",
+      "title": "序幕 · 全景建立",
+      "desc": "以1:1原始画幅建立整体构图与光影秩序。"
+    },
+    {
+      "id": 2,
+      "short": "02 主角",
+      "tStart": 0.25,
+      "tJump": 0.35,
+      "act": "ACT 02 / 04",
+      "title": "视觉核心 · 主角凝视",
+      "desc": "镜头推进至核心人物面部，细赏笔触与神态。"
+    },
+    {
+      "id": 3,
+      "short": "03 远景",
+      "tStart": 0.6,
+      "tJump": 0.7,
+      "act": "ACT 03 / 04",
+      "title": "空间纵深 · 远景呼应",
+      "desc": "穿过前景遮挡层，揭示背景建筑与叙事隐喻。"
+    },
+    {
+      "id": 4,
+      "short": "04 终幕",
+      "tStart": 0.88,
+      "tJump": 0.985,
+      "act": "ACT 04 / 04",
+      "title": "平视定格 · 重归画作",
+      "desc": "镜头退回画框之外，恢复水平正视定格。"
+    }
+  ],
+  "shots": [
+    {
+      "t": 0.0,
+      "cam": [
+        0.0,
+        0.0,
+        7.2
+      ],
+      "look": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "focusZ": 0.0,
+      "fov": 31.5,
+      "speed": 0.42
+    },
+    {
+      "t": 0.35,
+      "cam": [
+        0.0,
+        0.0,
+        1.45
+      ],
+      "look": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "focusZ": 0.0,
+      "fov": 26.5,
+      "speed": 0.3
+    },
+    {
+      "t": 0.7,
+      "cam": [
+        0.0,
+        0.85,
+        -4.6
+      ],
+      "look": [
+        0.0,
+        1.2,
+        -9.3
+      ],
+      "focusZ": -9.3,
+      "fov": 34.0,
+      "speed": 0.45
+    },
+    {
+      "t": 0.985,
+      "cam": [
+        0.0,
+        0.0,
+        7.2
+      ],
+      "look": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "focusZ": 0.0,
+      "fov": 31.5,
+      "speed": 0.25
+    },
+    {
+      "t": 1.0,
+      "cam": [
+        0.0,
+        0.0,
+        7.2
+      ],
+      "look": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "focusZ": 0.0,
+      "fov": 31.5,
+      "speed": 0.22
+    }
+  ]
+}

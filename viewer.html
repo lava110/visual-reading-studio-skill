@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视觉化阅读 · 通用 3D 叙事观展引擎</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #080605;
+      color: #ede6da;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    #stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 32px 110px rgba(0, 0, 0, 0.92);
+      overflow: hidden;
+    }
+    canvas { display: block; }
+
+    #reticle {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 16;
+    }
+    #reticle.active { display: block; }
+    .reticle-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, transparent 33.3%, rgba(232, 199, 138, 0.14) 33.3%, rgba(232, 199, 138, 0.14) 33.4%, transparent 33.4%, transparent 66.6%, rgba(232, 199, 138, 0.14) 66.6%, rgba(232, 199, 138, 0.14) 66.7%, transparent 66.7%),
+        linear-gradient(to bottom, transparent 33.3%, rgba(232, 199, 138, 0.14) 33.3%, rgba(232, 199, 138, 0.14) 33.4%, transparent 33.4%, transparent 66.6%, rgba(232, 199, 138, 0.14) 66.6%, rgba(232, 199, 138, 0.14) 66.7%, transparent 66.7%);
+    }
+    .reticle-cross {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 26px;
+      height: 26px;
+      transform: translate(-50%, -50%);
+    }
+    .reticle-cross::before, .reticle-cross::after {
+      content: "";
+      position: absolute;
+      background: rgba(245, 206, 133, 0.78);
+    }
+    .reticle-cross::before { left: 12px; top: 0; width: 1.5px; height: 26px; }
+    .reticle-cross::after { top: 12px; left: 0; width: 26px; height: 1.5px; }
+    .reticle-badge {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 12, 8, 0.82);
+      border: 1px solid rgba(232, 199, 138, 0.35);
+      color: #f5ce85;
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 11px;
+      letter-spacing: 0.6px;
+    }
+
+    #placard {
+      position: absolute;
+      top: 22px;
+      left: 28px;
+      z-index: 18;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+    #placard.hidden { opacity: 0; }
+    .placard-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: rgba(246, 239, 226, 0.92);
+      letter-spacing: 1.4px;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.95);
+    }
+    .placard-meta {
+      font-size: 11px;
+      color: rgba(216, 178, 114, 0.85);
+      letter-spacing: 0.9px;
+      margin-top: 3px;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.92);
+    }
+
+    #captionBox {
+      position: absolute;
+      left: 28px;
+      bottom: 118px;
+      max-width: min(460px, 68%);
+      z-index: 18;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #captionBox.hidden {
+      opacity: 0 !important;
+      transform: translateY(6px);
+    }
+    .cap-act {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 2.0px;
+      color: #dfb977;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92), 0 1px 3px rgba(0, 0, 0, 0.96);
+    }
+    .cap-title {
+      font-size: 21px;
+      font-weight: 600;
+      color: #f7f1e6;
+      letter-spacing: 0.8px;
+      margin-bottom: 7px;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.92), 0 1px 4px rgba(0, 0, 0, 0.96);
+    }
+    .cap-desc {
+      font-size: 13.5px;
+      font-weight: 400;
+      line-height: 1.72;
+      color: rgba(240, 232, 218, 0.92);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92), 0 1px 3px rgba(0, 0, 0, 0.96);
+    }
+
+    #hud {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(880px, calc(100vw - 28px));
+      background: rgba(14, 11, 9, 0.82);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(242, 212, 160, 0.14);
+      border-radius: 14px;
+      padding: 9px 12px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: opacity 0.3s ease;
+    }
+    .chapters {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+    }
+    @media (min-width: 820px) {
+      .chapters.many {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+      }
+    }
+    .chap-btn {
+      padding: 5px 4px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #a99f90;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+    .chap-btn:hover {
+      color: #f2e5cf;
+      background: rgba(242, 212, 160, 0.08);
+    }
+    .chap-btn.active {
+      color: #f6d598;
+      background: rgba(216, 178, 114, 0.16);
+      border-color: rgba(216, 178, 114, 0.38);
+    }
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hud-row button {
+      width: auto;
+      padding: 4px 11px;
+      font-size: 11px;
+      border-radius: 6px;
+      border: 1px solid rgba(242, 212, 160, 0.2);
+      background: rgba(255, 240, 210, 0.06);
+      color: #f0e6d6;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .hud-row button:hover { background: rgba(255, 240, 210, 0.14); }
+    .hud-row button.audio-on {
+      border-color: rgba(216, 178, 114, 0.5);
+      background: rgba(216, 178, 114, 0.18);
+      color: #f7d99c;
+    }
+    .hud-time {
+      font-size: 11px;
+      color: #b7ab9a;
+      font-variant-numeric: tabular-nums;
+      min-width: 34px;
+      text-align: right;
+    }
+    input[type="range"] { width: 100%; accent-color: #d8b272; cursor: pointer; }
+
+    #topRightBar {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 26;
+      display: flex;
+      gap: 8px;
+    }
+    .top-btn {
+      padding: 6px 12px;
+      background: rgba(18, 15, 12, 0.86);
+      border: 1px solid rgba(242, 212, 160, 0.24);
+      color: #e8c78a;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .top-btn:hover { background: rgba(38, 31, 24, 0.92); }
+    .top-btn.active {
+      background: rgba(216, 178, 114, 0.24);
+      border-color: #f2cf8d;
+      color: #fff3d6;
+    }
+
+    .side-panel {
+      position: fixed;
+      top: 52px;
+      right: 16px;
+      width: 308px;
+      max-height: calc(100vh - 170px);
+      overflow-y: auto;
+      background: rgba(14, 11, 9, 0.93);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(242, 212, 160, 0.16);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 12px;
+      z-index: 22;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    .side-panel.collapsed {
+      transform: translateX(335px);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .side-panel h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #e8c78a;
+      margin-bottom: 10px;
+    }
+    .status {
+      font-size: 11px;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: rgba(242, 212, 160, 0.06);
+      color: #c7bdb0;
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
+    .group { margin-bottom: 10px; }
+    .group label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      color: #c8bfb0;
+    }
+    .group label span { color: #e8c78a; font-variant-numeric: tabular-nums; }
+    select, .panel-btn {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(242, 212, 160, 0.18);
+      background: #1c1814;
+      color: #f0e8dc;
+      font-size: 12px;
+      cursor: pointer;
+      margin-bottom: 7px;
+    }
+    .panel-btn:hover { background: #2b241d; }
+    .panel-btn.primary {
+      background: rgba(216, 178, 114, 0.22);
+      border-color: rgba(242, 207, 141, 0.55);
+      color: #ffeec9;
+      font-weight: 500;
+    }
+    .panel-btn.primary:hover { background: rgba(216, 178, 114, 0.34); }
+    .panel-btn.dashed {
+      border-style: dashed;
+      border-color: rgba(232, 199, 138, 0.36);
+      background: rgba(232, 199, 138, 0.06);
+      color: #e8c78a;
+    }
+    .panel-btn.dashed:hover { background: rgba(232, 199, 138, 0.14); }
+    .panel-btn.recording { background: #8c2323; border-color: #ff7070; }
+    .btn-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .coord-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      background: rgba(0, 0, 0, 0.36);
+      border: 1px solid rgba(242, 212, 160, 0.12);
+      border-radius: 6px;
+      padding: 7px 8px;
+      color: #d8ccb8;
+      line-height: 1.5;
+      margin-bottom: 9px;
+    }
+    .row-check {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 8px;
+      color: #c8bfb0;
+      cursor: pointer;
+    }
+    .row-check input { accent-color: #d8b272; }
+    .divider {
+      height: 1px;
+      background: rgba(242, 212, 160, 0.1);
+      margin: 10px 0;
+    }
+    .hidden-input { display: none; }
+    #dropOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 8, 6, 0.86);
+      border: 2px dashed #d8b272;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      color: #f2d59f;
+      z-index: 40;
+      pointer-events: none;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="stage">
+    <div id="reticle">
+      <div class="reticle-grid"></div>
+      <div class="reticle-cross"></div>
+      <div class="reticle-badge">导演取景器 · 拖拽环视 | WASD/QE 移动 | 滚轮推拉</div>
+    </div>
+
+    <div id="placard">
+      <div id="placardTitle" class="placard-title">加载中…</div>
+      <div id="placardMeta" class="placard-meta">Visual Reading Engine</div>
+    </div>
+
+    <div id="captionBox">
+      <div id="capAct" class="cap-act"></div>
+      <div id="capTitle" class="cap-title"></div>
+      <div id="capDesc" class="cap-desc"></div>
+    </div>
+  </div>
+  <div id="dropOverlay">松开鼠标载入 JSON 剧本、L1~Ln 图层或配乐音频</div>
+
+  <input id="inputAnyFiles" class="hidden-input" type="file" multiple />
+  <input id="inputFolder" class="hidden-input" type="file" webkitdirectory directory multiple />
+
+  <div id="topRightBar">
+    <button id="btnDirectorToggle" class="top-btn">取景器</button>
+    <button id="togglePanel" class="top-btn">设置</button>
+  </div>
+
+  <div id="directorPanel" class="side-panel collapsed">
+    <h3>导演取景器（所见即所存）</h3>
+    <div id="dirStatus" class="status">拖拽左键转镜头 · WASD平移 · QE升降 · 滚轮推拉</div>
+
+    <div class="group">
+      <label>目标关键帧（可点底部章节同步跳转）</label>
+      <select id="shotSelect"></select>
+    </div>
+
+    <div id="dirCoordReadout" class="coord-box">
+      cam: [0.00, 0.00, 7.20]<br/>
+      look: [0.00, 0.00, 0.00]
+    </div>
+
+    <div class="group">
+      <label>镜头焦段视角 (FOV) <span id="valDirFov">31.5°</span></label>
+      <input id="dirFov" type="range" min="20" max="48" step="0.2" value="31.5" />
+    </div>
+
+    <div class="group">
+      <label>光学焦平面深度 (focusZ) <span id="valDirFocus">0.00m</span></label>
+      <input id="dirFocusZ" type="range" min="-10.0" max="4.5" step="0.05" value="0.00" />
+    </div>
+
+    <div class="group">
+      <label>本段运镜节奏倍率 <span id="valDirSpeed">0.40</span></label>
+      <input id="dirShotSpeed" type="range" min="0.15" max="1.2" step="0.02" value="0.40" />
+    </div>
+
+    <button id="btnUpdateShot" class="panel-btn primary">覆盖更新当前关键帧</button>
+    <div class="btn-row-2">
+      <button id="btnInsertShot" class="panel-btn">插入新关键帧</button>
+      <button id="btnDeleteShot" class="panel-btn">删除当前帧</button>
+    </div>
+
+    <div class="divider"></div>
+    <button id="btnSaveStory" class="panel-btn primary">一键保存并更新剧本（免手动替换）</button>
+    <button id="btnExitDirector" class="panel-btn">预览当前全片效果</button>
+  </div>
+
+  <div id="panel" class="side-panel collapsed">
+    <h3>视觉化阅读 · 引擎控制台</h3>
+    <div id="statusText" class="status">正在读取剧本配置…</div>
+
+    <button id="btnPickFiles" class="panel-btn dashed">选择文件（JSON / 图层 / 配乐 多选）</button>
+    <button id="btnPickFolder" class="panel-btn dashed">一键导入整个画作文件夹</button>
+
+    <div class="group">
+      <label>观展模式</label>
+      <select id="modeSelect">
+        <option value="narrative">电影叙事巡礼（自动播放 · 无缝闭环）</option>
+        <option value="scrub">手动滚轮 / 拖拽细赏（自由停留）</option>
+        <option value="director">导演取景器（自由飞控 & 录关键帧）</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label>画幅比例</label>
+      <select id="aspectSelect">
+        <option value="cinema">16:9 电影展厅画幅</option>
+        <option value="wide">2.35:1 宽银幕电影</option>
+        <option value="square">1:1 原画比例</option>
+        <option value="full">全屏沉浸</option>
+      </select>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="group">
+      <label>叙事节奏 <span id="valSpeed">1.00x</span></label>
+      <input id="paceSpeed" type="range" min="0.4" max="2.2" step="0.05" value="1.0" />
+    </div>
+
+    <div class="group">
+      <label>光学散景虚化（跟焦反差） <span id="valBokeh">0.0090</span></label>
+      <input id="bokehStrength" type="range" min="0" max="0.018" step="0.0005" value="0.0090" />
+    </div>
+
+    <div class="group">
+      <label>滑翔微倾优雅度（0 = 纯平摇臂） <span id="valGraceBank">0.45</span></label>
+      <input id="graceBank" type="range" min="0" max="1.2" step="0.05" value="0.45" />
+    </div>
+
+    <div class="group">
+      <label>画廊暖光聚光亮度 <span id="valLight">1.05</span></label>
+      <input id="spotLevel" type="range" min="0.4" max="1.8" step="0.05" value="1.05" />
+    </div>
+
+    <div class="group">
+      <label>配乐音量 <span id="valVol">48%</span></label>
+      <input id="audioVol" type="range" min="0" max="1" step="0.02" value="0.48" />
+    </div>
+
+    <label class="row-check">
+      <input id="toggleStageBox" type="checkbox" checked />
+      显示 3D 话剧舞台前框、侧幕与光柱
+    </label>
+    <label class="row-check">
+      <input id="toggleEnv" type="checkbox" checked />
+      显示 3D 地形与画廊微尘
+    </label>
+    <label class="row-check">
+      <input id="showCaptions" type="checkbox" checked />
+      显示并烧录策展铭牌与叙事字幕
+    </label>
+    <label class="row-check">
+      <input id="autoKeyWhite" type="checkbox" />
+      前景层存成白底时自动抠白底
+    </label>
+
+    <div class="divider"></div>
+    <div class="group">
+      <label>导出视频格式</label>
+      <select id="formatSelect">
+        <option value="mp4">MP4 (H.264 / AAC · 通用直出)</option>
+        <option value="webm">WebM (VP9 / Opus · 高压缩)</option>
+      </select>
+    </div>
+    <label class="row-check">
+      <input id="recordFullCycle" type="checkbox" checked />
+      录制自动从第 1 幕开始并在终幕自动停止
+    </label>
+    <button id="btnRecord" class="panel-btn">录制 1080p 音画字幕成片（MP4）</button>
+  </div>
+
+  <div id="hud">
+    <div id="chapterBar" class="chapters"></div>
+    <div class="hud-row">
+      <button id="btnPlayPause">暂停</button>
+      <button id="btnAudio">🔇 配乐</button>
+      <input id="progressSlider" type="range" min="0" max="1" step="0.0005" value="0" />
+      <span id="progressPct" class="hud-time">0%</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const stage = document.getElementById('stage');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c0907);
+
+    const camera = new THREE.PerspectiveCamera(31.5, 16 / 9, 0.05, 95);
+    camera.position.set(0, 0, 7.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    stage.prepend(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.14, 0.70, 0.86);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const domeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uTop: { value: new THREE.Color('#110c08') },
+        uMid: { value: new THREE.Color('#1e160f') },
+        uBot: { value: new THREE.Color('#090604') }
+      },
+      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `
+        uniform vec3 uTop, uMid, uBot;
+        varying vec3 vDir;
+        void main() {
+          vec3 c = vDir.y > 0.0 ? mix(uMid, uTop, smoothstep(0.0, 0.65, vDir.y))
+                                : mix(uMid, uBot, smoothstep(0.0, 0.55, -vDir.y));
+          gl_FragColor = vec4(c, 1.0);
+        }
+      `
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(34, 32, 20), domeMat);
+    dome.renderOrder = -3;
+    scene.add(dome);
+
+    const layerVert = /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `;
+
+    const layerFrag = /* glsl */ `
+      precision highp float;
+
+      uniform sampler2D uMap;
+      uniform float uIsBg;
+      uniform float uPadding;
+      uniform float uAutoKeyWhite;
+      uniform float uBlur;
+      uniform float uNearFade;
+      uniform float uFogDensity;
+      uniform vec3 uFogColor;
+      uniform vec3 uSpotPos;
+      uniform vec3 uSpotTarget;
+      uniform float uSpotIntensity;
+
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+
+      const int TAPS = 20;
+      const float GOLDEN_ANGLE = 2.39996323;
+
+      vec4 sampleLayer(vec2 uv) {
+        if (uIsBg < 0.5) {
+          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
+          vec4 c = texture2D(uMap, uv);
+          if (uAutoKeyWhite > 0.5) {
+            float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+            c.a *= 1.0 - smoothstep(0.88, 0.98, lum);
+          }
+          return c;
+        } else {
+          vec2 bgUv = (uv - 0.5) * uPadding + 0.5;
+          vec2 edgeOut = max(vec2(0.0), max(-bgUv, bgUv - 1.0));
+          float outDist = length(edgeOut);
+          vec3 col = texture2D(uMap, clamp(bgUv, 0.003, 0.997)).rgb;
+          col = mix(col, uFogColor * 0.84, smoothstep(0.0, 0.18, outDist));
+          return vec4(col, 1.0);
+        }
+      }
+
+      float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+      void main() {
+        if (uIsBg < 0.5 && uNearFade <= 0.004) discard;
+
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float facing = abs(dot(normalize(vWorldNormal), V));
+        float angleFade = uIsBg > 0.5 ? 1.0 : smoothstep(0.08, 0.28, facing);
+        if (uIsBg < 0.5 && angleFade <= 0.004) discard;
+
+        vec3 baseColor;
+        float alpha;
+
+        if (uBlur < 0.00035) {
+          vec4 s = sampleLayer(vUv);
+          baseColor = s.rgb;
+          alpha = s.a;
+        } else {
+          vec3 accumRGB = vec3(0.0);
+          float accumA = 0.0;
+          for (int i = 0; i < TAPS; i++) {
+            float fi = float(i);
+            float r = sqrt((fi + 0.5) / float(TAPS));
+            float theta = fi * GOLDEN_ANGLE;
+            vec2 off = vec2(cos(theta), sin(theta)) * r * uBlur;
+            vec4 s = sampleLayer(vUv + off);
+            accumRGB += s.rgb * s.a;
+            accumA += s.a;
+          }
+          alpha = accumA / float(TAPS);
+          baseColor = accumA > 0.001 ? (accumRGB / accumA) : vec3(0.0);
+        }
+
+        if (uIsBg < 0.5) {
+          alpha *= uNearFade * angleFade;
+          if (alpha < 0.004) discard;
+        }
+
+        float sharp = 1.0 - smoothstep(0.001, 0.011, uBlur);
+        float eps = 0.0016;
+        float hL = luma(sampleLayer(vUv - vec2(eps, 0.0)).rgb);
+        float hR = luma(sampleLayer(vUv + vec2(eps, 0.0)).rgb);
+        float hD = luma(sampleLayer(vUv - vec2(0.0, eps)).rgb);
+        float hU = luma(sampleLayer(vUv + vec2(0.0, eps)).rgb);
+        vec3 N = normalize(vec3((hL - hR) * 0.55 * sharp, (hD - hU) * 0.55 * sharp, 1.0));
+
+        vec3 Lvec = uSpotPos - vWorldPos;
+        float dist = length(Lvec);
+        vec3 L = Lvec / max(dist, 0.001);
+        vec3 spotDir = normalize(uSpotTarget - uSpotPos);
+        float cone = smoothstep(0.62, 0.94, dot(-L, spotDir));
+        float atten = 1.0 / (1.0 + 0.018 * dist * dist);
+        float diff = max(dot(N, L), 0.18);
+        vec3 H = normalize(L + V);
+        float spec = pow(max(dot(N, H), 0.0), 42.0) * 0.12 * sharp;
+
+        vec3 keyDir = normalize(vec3(-0.30, 0.45, 0.85));
+        float baseLight = 0.50 + max(dot(N, keyDir), 0.0) * 0.36;
+
+        vec3 lit = baseColor * baseLight
+                 + vec3(1.0, 0.88, 0.70) * uSpotIntensity * cone * atten * (baseColor * diff * 0.58 + vec3(spec));
+
+        float camDist = length(cameraPosition - vWorldPos);
+        float fogFactor = 1.0 - exp(-pow(max(camDist - 2.6, 0.0) * uFogDensity, 1.55));
+        lit = mix(lit, uFogColor, clamp(fogFactor, 0.0, 0.52));
+
+        gl_FragColor = vec4(lit, alpha);
+      }
+    `;
+
+    // ==================== Web Audio 无缝交叉循环配乐引擎 ====================
+    let audioCtx = null;
+    let audioGain = null;
+    let audioDestNode = null;
+    let audioSource = null;
+    let seamlessBuffer = null;
+    let audioEnabled = false;
+    let audioLoadedName = '';
+
+    const btnAudio = document.getElementById('btnAudio');
+    const uiAudioVol = document.getElementById('audioVol');
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+        audioGain = audioCtx.createGain();
+        audioGain.gain.value = parseFloat(uiAudioVol.value);
+        audioDestNode = audioCtx.createMediaStreamDestination();
+        audioGain.connect(audioCtx.destination);
+        audioGain.connect(audioDestNode);
+      }
+    }
+
+    function buildSeamlessLoopBuffer(rawBuf, crossfadeSec = 2.5) {
+      const sr = rawBuf.sampleRate;
+      const fadeSamples = Math.min(Math.floor(crossfadeSec * sr), Math.floor(rawBuf.length / 4));
+      if (fadeSamples < 100) return rawBuf;
+
+      const outLen = rawBuf.length - fadeSamples;
+      const outBuf = audioCtx.createBuffer(rawBuf.numberOfChannels, outLen, sr);
+      for (let ch = 0; ch < rawBuf.numberOfChannels; ch++) {
+        const src = rawBuf.getChannelData(ch);
+        const dst = outBuf.getChannelData(ch);
+        for (let i = 0; i < fadeSamples; i++) {
+          const t = i / fadeSamples;
+          const gainIn = Math.sin(t * Math.PI * 0.5);
+          const gainOut = Math.cos(t * Math.PI * 0.5);
+          dst[i] = src[i] * gainIn + src[outLen + i] * gainOut;
+        }
+        for (let i = fadeSamples; i < outLen; i++) {
+          dst[i] = src[i];
+        }
+      }
+      return outBuf;
+    }
+
+    function stopAudioSource() {
+      if (audioSource) {
+        try { audioSource.stop(); } catch (_) {}
+        try { audioSource.disconnect(); } catch (_) {}
+        audioSource = null;
+      }
+    }
+
+    function startAudioLoop() {
+      if (!seamlessBuffer) return;
+      ensureAudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      stopAudioSource();
+      audioSource = audioCtx.createBufferSource();
+      audioSource.buffer = seamlessBuffer;
+      audioSource.loop = true;
+      audioSource.connect(audioGain);
+      const targetVol = parseFloat(uiAudioVol.value);
+      audioGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      audioGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      audioGain.gain.linearRampToValueAtTime(targetVol, audioCtx.currentTime + 1.0);
+      audioSource.start(0);
+      audioEnabled = true;
+      updateAudioBtn();
+    }
+
+    function pauseAudio(fadeOut = true) {
+      if (!audioCtx || !audioGain) return;
+      if (fadeOut && audioEnabled) {
+        audioGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        audioGain.gain.setValueAtTime(audioGain.gain.value, audioCtx.currentTime);
+        audioGain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + 0.45);
+        setTimeout(() => { if (!audioEnabled && audioCtx.state === 'running') audioCtx.suspend(); }, 480);
+      } else if (audioCtx.state === 'running') {
+        audioCtx.suspend();
+      }
+    }
+
+    function updateAudioBtn() {
+      if (!seamlessBuffer) {
+        btnAudio.textContent = '🔇 无配乐';
+        btnAudio.classList.remove('audio-on');
+      } else if (audioEnabled) {
+        btnAudio.textContent = '🔊 配乐中';
+        btnAudio.classList.add('audio-on');
+      } else {
+        btnAudio.textContent = '🔇 开启配乐';
+        btnAudio.classList.remove('audio-on');
+      }
+    }
+
+    async function decodeAudioArrayBuffer(arrBuf, name, crossfadeSec = 2.5, autoStart = false) {
+      try {
+        ensureAudioCtx();
+        const raw = await audioCtx.decodeAudioData(arrBuf.slice(0));
+        seamlessBuffer = buildSeamlessLoopBuffer(raw, crossfadeSec);
+        audioLoadedName = name;
+        if (autoStart) startAudioLoop();
+        else updateAudioBtn();
+        refreshStatus();
+      } catch (e) {
+        console.warn('音频解码失败:', e);
+      }
+    }
+
+    async function tryLoadAudioURL(url, crossfadeSec = 2.5) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return false;
+        const arr = await res.arrayBuffer();
+        await decodeAudioArrayBuffer(arr, url.split('/').pop(), crossfadeSec, false);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    btnAudio.onclick = () => {
+      if (!seamlessBuffer) {
+        document.getElementById('inputAnyFiles').click();
+        return;
+      }
+      if (audioEnabled) {
+        audioEnabled = false;
+        pauseAudio(true);
+      } else {
+        if (!audioSource) startAudioLoop();
+        else {
+          audioEnabled = true;
+          audioCtx.resume();
+          audioGain.gain.cancelScheduledValues(audioCtx.currentTime);
+          audioGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+          audioGain.gain.linearRampToValueAtTime(parseFloat(uiAudioVol.value), audioCtx.currentTime + 0.6);
+        }
+      }
+      updateAudioBtn();
+    };
+
+    uiAudioVol.oninput = () => {
+      const v = parseFloat(uiAudioVol.value);
+      document.getElementById('valVol').textContent = Math.round(v * 100) + '%';
+      if (audioGain && audioEnabled) {
+        audioGain.gain.setTargetAtTime(v, audioCtx.currentTime, 0.08);
+      }
+    };
+
+    // ==================== 3D 话剧舞台构建器 ====================
+    function buildTheaterStage(cfg, stageCfg) {
+      const group = new THREE.Group();
+      const camRefZ = cfg.artwork.camRefZ ?? 7.20;
+      const refH = cfg.artwork.refHeight ?? 4.0;
+
+      const frameZ = 3.60;
+      const sFrame = (camRefZ - frameZ) / camRefZ;
+      const innerHalf = (refH * sFrame) * 0.515;
+      const barThick = 0.14;
+      const barDepth = 0.42;
+
+      const woodMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(stageCfg?.frameColor || '#1d140d'),
+        roughness: 0.72,
+        metalness: 0.08
+      });
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#5a4325'),
+        roughness: 0.48,
+        metalness: 0.55
+      });
+
+      const span = innerHalf * 2 + barThick * 2;
+      const bars = [
+        [span, barThick, barDepth, 0,  innerHalf + barThick / 2, frameZ],
+        [span, barThick, barDepth, 0, -innerHalf - barThick / 2, frameZ],
+        [barThick, innerHalf * 2, barDepth, -innerHalf - barThick / 2, 0, frameZ],
+        [barThick, innerHalf * 2, barDepth,  innerHalf + barThick / 2, 0, frameZ],
+      ];
+      bars.forEach(([w, h, d, x, y, z]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), woodMat);
+        m.position.set(x, y, z);
+        m.renderOrder = 8;
+        group.add(m);
+      });
+
+      const lip = 0.015;
+      const lipSpan = innerHalf * 2 + lip * 2;
+      const lips = [
+        [lipSpan, lip, 0.03, 0,  innerHalf + lip / 2, frameZ + barDepth * 0.46],
+        [lipSpan, lip, 0.03, 0, -innerHalf - lip / 2, frameZ + barDepth * 0.46],
+        [lip, innerHalf * 2, 0.03, -innerHalf - lip / 2, 0, frameZ + barDepth * 0.46],
+        [lip, innerHalf * 2, 0.03,  innerHalf + lip / 2, 0, frameZ + barDepth * 0.46],
+      ];
+      lips.forEach(([w, h, d, x, y, z]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), brassMat);
+        m.position.set(x, y, z);
+        m.renderOrder = 9;
+        group.add(m);
+      });
+
+      const wingMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(stageCfg?.wingColor || '#140e09'),
+        roughness: 0.92,
+        metalness: 0.02
+      });
+      const wingDepths = [1.4, -1.3, -4.1, -7.1];
+      wingDepths.forEach((wz) => {
+        const ws = (camRefZ - wz) / camRefZ;
+        const edgeX = (refH * ws) * 0.56;
+        const wingH = refH * ws * 1.35;
+        [-1, 1].forEach((side) => {
+          const colMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42 * ws, wingH, 0.24), wingMat);
+          colMesh.position.set(side * (edgeX + 0.25 * ws), 0.15, wz);
+          colMesh.rotation.y = side * -0.18;
+          colMesh.renderOrder = 1;
+          group.add(colMesh);
+        });
+      });
+
+      const beamOp = stageCfg?.beamOpacity ?? 0.042;
+      if (beamOp > 0.001) {
+        const beamMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: { uOp: { value: beamOp } },
+          vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+          fragmentShader: `
+            uniform float uOp;
+            varying vec2 vUv;
+            void main() {
+              float horiz = smoothstep(0.0, 0.45, vUv.x) * smoothstep(1.0, 0.55, vUv.x);
+              float vert = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
+              vec3 col = vec3(1.0, 0.85, 0.60);
+              gl_FragColor = vec4(col, horiz * vert * uOp);
+            }
+          `
+        });
+        const beam1 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 8.2), beamMat);
+        beam1.position.set(-0.55, 1.35, 0.35);
+        beam1.rotation.z = -0.26;
+        beam1.renderOrder = 9;
+        group.add(beam1);
+
+        const beam2 = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 9.5), beamMat);
+        beam2.position.set(-0.9, 1.85, -3.2);
+        beam2.rotation.z = -0.22;
+        beam2.renderOrder = 3;
+        group.add(beam2);
+      }
+
+      const stageAmb = new THREE.AmbientLight(0x3a2b1c, 0.75);
+      const stageKey = new THREE.PointLight(0xffdca8, 8.0, 16.0);
+      stageKey.position.set(-1.5, 2.8, 5.5);
+      group.add(stageAmb, stageKey);
+
+      return group;
+    }
+
+    // ==================== 动态世界容器与运行态 ====================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    let storyConfig = null;
+    let activeStoryPath = 'stories/adoration.json';
+    let savedFileHandle = null;
+    let layers = [];
+    let theaterGroup = null;
+    let groundMesh = null;
+    let dustPoints = null;
+    let camCurve = null;
+    let lookCurve = null;
+    let chapButtons = [];
+
+    let progress = 0.0;
+    let targetProgress = 0.0;
+    let isPlaying = true;
+    let activeChapterIdx = -1;
+
+    let burnedChapter = { act: '', title: '', desc: '' };
+    let pendingChapter = null;
+    let captionFadeAlpha = 1.0;
+    let placardCacheDirty = true;
+    let captionCacheDirty = true;
+
+    const statusText = document.getElementById('statusText');
+    const dirStatus = document.getElementById('dirStatus');
+    const reticle = document.getElementById('reticle');
+    const placard = document.getElementById('placard');
+    const placardTitle = document.getElementById('placardTitle');
+    const placardMeta = document.getElementById('placardMeta');
+    const captionBox = document.getElementById('captionBox');
+    const capAct = document.getElementById('capAct');
+    const capTitle = document.getElementById('capTitle');
+    const capDesc = document.getElementById('capDesc');
+    const chapterBar = document.getElementById('chapterBar');
+
+    const modeSelect = document.getElementById('modeSelect');
+    const aspectSelect = document.getElementById('aspectSelect');
+    const formatSelect = document.getElementById('formatSelect');
+    const uiSpeed = document.getElementById('paceSpeed');
+    const uiBokeh = document.getElementById('bokehStrength');
+    const uiGraceBank = document.getElementById('graceBank');
+    const uiSpotLevel = document.getElementById('spotLevel');
+    const uiStageBox = document.getElementById('toggleStageBox');
+    const uiCaptions = document.getElementById('showCaptions');
+    const uiEnv = document.getElementById('toggleEnv');
+    const uiAutoKey = document.getElementById('autoKeyWhite');
+    const uiRecordFull = document.getElementById('recordFullCycle');
+    const uiSlider = document.getElementById('progressSlider');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const progressPct = document.getElementById('progressPct');
+
+    function makeEmptyTex(isBg) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      if (isBg) { ctx.fillStyle = '#1b140e'; ctx.fillRect(0, 0, 64, 64); }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createGroundTex(hexBase) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = hexBase || '#1e140b';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 4200; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const w = 6 + Math.random() * 26, h = 2 + Math.random() * 5;
+        const v = Math.random();
+        ctx.fillStyle = v > 0.68 ? 'rgba(98, 69, 36, 0.14)'
+                      : v > 0.30 ? 'rgba(40, 27, 14, 0.22)'
+                                 : 'rgba(14, 10, 6, 0.26)';
+        ctx.fillRect(x, y, w, h);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 6);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function clearWorld() {
+      while (worldGroup.children.length > 0) {
+        const child = worldGroup.children[0];
+        worldGroup.remove(child);
+        child.traverse?.((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (obj.material.uniforms?.uMap?.value) obj.material.uniforms.uMap.value.dispose();
+            if (obj.material.map) obj.material.map.dispose();
+            obj.material.dispose();
+          }
+        });
+      }
+      layers = [];
+      theaterGroup = null;
+      groundMesh = null;
+      dustPoints = null;
+    }
+
+    function refreshStatus() {
+      if (!storyConfig) return;
+      const ok = layers.filter(l => l.loaded).map(l => l.def.id);
+      const audioTag = audioLoadedName ? ` · 配乐:${audioLoadedName}` : '';
+      if (ok.length === layers.length) {
+        statusText.textContent = `✅《${storyConfig.artwork.title}》${ok.length} 层就绪${audioTag}`;
+      } else if (ok.length > 0) {
+        statusText.textContent = `已载入 ${ok.length}/${layers.length} 层：${ok.join(', ')}${audioTag}`;
+      } else {
+        statusText.textContent = '请点击上方按钮选择文件夹或拖入 L1~Ln 图片';
+      }
+    }
+
+    function applyTex(layer, img) {
+      const oldTex = layer.mat.uniforms.uMap.value;
+      const tex = new THREE.Texture(img);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      layer.mat.uniforms.uMap.value = tex;
+      if (oldTex) oldTex.dispose();
+      layer.loaded = true;
+      refreshStatus();
+    }
+
+    function loadURL(url) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    }
+
+    function rebuildSplinesFromConfig() {
+      const shots = storyConfig?.shots || [];
+      if (shots.length < 2) return;
+      camCurve = new THREE.CatmullRomCurve3(shots.map(s => new THREE.Vector3(...s.cam)), false, 'centripetal', 0.5);
+      lookCurve = new THREE.CatmullRomCurve3(shots.map(s => new THREE.Vector3(...s.look)), false, 'centripetal', 0.5);
+      refreshShotDropdown();
+    }
+
+    async function mountStory(cfg, localFileMap = null, storyPathHint = null) {
+      clearWorld();
+      storyConfig = cfg;
+      if (storyPathHint) activeStoryPath = storyPathHint.replace(/^\.\//, '');
+
+      const art = cfg.artwork;
+      const env = cfg.environment || {};
+
+      document.title = `《${art.title}》视觉化阅读`;
+      placardTitle.textContent = `${art.title}${art.subtitle ? ' · ' + art.subtitle : ''}`;
+      placardMeta.textContent = `${art.artist || ''}${art.year ? ' (' + art.year + ')' : ''}`;
+      placardCacheDirty = true;
+
+      scene.background = new THREE.Color(env.backgroundColor || '#0c0907');
+      renderer.toneMappingExposure = art.exposure ?? 1.06;
+      domeMat.uniforms.uTop.value.set(env.domeTop || '#110c08');
+      domeMat.uniforms.uMid.value.set(env.domeMid || '#1e160f');
+      domeMat.uniforms.uBot.value.set(env.domeBottom || '#090604');
+
+      bloomPass.strength = env.bloomStrength ?? 0.14;
+      bloomPass.radius = env.bloomRadius ?? 0.70;
+      bloomPass.threshold = env.bloomThreshold ?? 0.86;
+      uiAutoKey.checked = !!art.autoKeyWhite;
+
+      const camRefZ = art.camRefZ ?? 7.20;
+      const refH = art.refHeight ?? 4.0;
+      const fogColor = new THREE.Color(env.fogColor || '#20170f');
+      const fogDensity = env.fogDensity ?? 0.021;
+      const spotVal = parseFloat(uiSpotLevel.value);
+
+      const layerDefs = cfg.layers || [];
+      layerDefs.forEach((def, idx) => {
+        const mat = new THREE.ShaderMaterial({
+          vertexShader: layerVert,
+          fragmentShader: layerFrag,
+          transparent: !def.isBg,
+          depthWrite: !!def.isBg,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uMap: { value: makeEmptyTex(!!def.isBg) },
+            uIsBg: { value: def.isBg ? 1.0 : 0.0 },
+            uPadding: { value: def.padding ?? (def.isBg ? 1.50 : 1.0) },
+            uAutoKeyWhite: { value: uiAutoKey.checked ? 1.0 : 0.0 },
+            uBlur: { value: 0.0 },
+            uNearFade: { value: 1.0 },
+            uFogDensity: { value: fogDensity },
+            uFogColor: { value: fogColor.clone() },
+            uSpotPos: { value: new THREE.Vector3(-1.2, 2.2, 5.2) },
+            uSpotTarget: { value: new THREE.Vector3(0, 0, 0) },
+            uSpotIntensity: { value: spotVal }
+          }
+        });
+
+        const curve = def.curve ?? 0.0;
+        const segX = curve > 0.001 ? (def.isBg ? 36 : 18) : 1;
+        const segY = def.isBg && curve > 0.001 ? 8 : 1;
+        const geo = new THREE.PlaneGeometry(1, 1, segX, segY);
+        if (curve > 0.001) {
+          const p = geo.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const x = p.getX(i);
+            p.setZ(i, x * x * curve);
+          }
+          p.needsUpdate = true;
+          geo.computeVertexNormals();
+        }
+
+        const mesh = new THREE.Mesh(geo, mat);
+        const dist = Math.max(0.5, camRefZ - def.z);
+        const s = dist / camRefZ;
+        const pad = def.padding ?? (def.isBg ? 1.50 : 1.0);
+        mesh.position.set(0, 0, def.z);
+        mesh.scale.set(refH * s * pad, refH * s * pad, 1);
+        mesh.renderOrder = layerDefs.length - idx + 1;
+        worldGroup.add(mesh);
+        layers.push({ def, mesh, mat, loaded: false });
+      });
+
+      if (env.theaterStage?.enabled !== false) {
+        theaterGroup = buildTheaterStage(cfg, env.theaterStage);
+        theaterGroup.visible = uiStageBox.checked;
+        worldGroup.add(theaterGroup);
+      }
+
+      if (!env.ground || env.ground.enabled !== false) {
+        const gGeo = new THREE.PlaneGeometry(20, 22, 48, 48);
+        gGeo.rotateX(-Math.PI / 2);
+        const gp = gGeo.attributes.position;
+        for (let i = 0; i < gp.count; i++) {
+          const gx = gp.getX(i), gz = gp.getZ(i);
+          const slope = gz > -0.5
+            ? -1.78 + (gz + 0.5) * 0.14
+            : -1.78 + Math.min(1.40, Math.pow((-0.5 - gz) * 0.16, 1.42));
+          gp.setY(i, slope + Math.sin(gx * 0.8) * Math.cos(gz * 0.65) * 0.08);
+        }
+        gGeo.computeVertexNormals();
+        groundMesh = new THREE.Mesh(gGeo, new THREE.MeshBasicMaterial({
+          map: createGroundTex(env.ground?.baseColor),
+          transparent: true,
+          opacity: env.ground?.opacity ?? 0.72,
+          depthWrite: false
+        }));
+        groundMesh.position.set(0, 0, env.ground?.zOffset ?? -2.5);
+        groundMesh.renderOrder = 0;
+        groundMesh.visible = uiEnv.checked;
+        worldGroup.add(groundMesh);
+      }
+
+      if (!env.dust || env.dust.enabled !== false) {
+        const count = env.dust?.count ?? 280;
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          pos[i * 3 + 0] = (Math.random() - 0.5) * 10.5;
+          pos[i * 3 + 1] = (Math.random() - 0.32) * 6.2;
+          pos[i * 3 + 2] = -8.5 + Math.random() * 14.5;
+        }
+        const dGeo = new THREE.BufferGeometry();
+        dGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        dustPoints = new THREE.Points(dGeo, new THREE.PointsMaterial({
+          color: new THREE.Color(env.dust?.color || '#f4d59c'),
+          size: env.dust?.size ?? 0.032,
+          transparent: true,
+          opacity: env.dust?.opacity ?? 0.36,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        }));
+        dustPoints.renderOrder = 11;
+        dustPoints.visible = uiEnv.checked;
+        worldGroup.add(dustPoints);
+      }
+
+      rebuildSplinesFromConfig();
+
+      chapterBar.innerHTML = '';
+      chapButtons = [];
+      chapterBar.classList.toggle('many', (cfg.chapters || []).length >= 8);
+      (cfg.chapters || []).forEach((c) => {
+        const btn = document.createElement('button');
+        btn.className = 'chap-btn';
+        btn.textContent = c.short;
+        btn.title = c.title;
+        btn.onclick = () => {
+          targetProgress = c.tJump;
+          if (modeSelect.value === 'director') {
+            progress = c.tJump;
+            syncDirectorFromProgress(c.tJump);
+          } else if (modeSelect.value === 'narrative') {
+            progress = c.tJump;
+          }
+        };
+        chapterBar.appendChild(btn);
+        chapButtons.push(btn);
+      });
+
+      progress = 0.0;
+      targetProgress = 0.0;
+      activeChapterIdx = -1;
+      pendingChapter = null;
+      captionFadeAlpha = 1.0;
+
+      const firstShot = (cfg.shots || [])[0];
+      if (firstShot) {
+        smoothCam.set(...firstShot.cam);
+        smoothLook.set(...firstShot.look);
+        smoothLightTarget.set(...firstShot.look);
+        smoothFocusZ = firstShot.focusZ;
+        smoothFov = firstShot.fov;
+      }
+
+      let base = art.assetBase || './';
+      if (base.startsWith('./') && activeStoryPath.includes('/')) {
+        const storyDir = activeStoryPath.slice(0, activeStoryPath.lastIndexOf('/') + 1);
+        base = storyDir + base.slice(2);
+      }
+
+      await Promise.all(layers.map(async (L) => {
+        const fileList = L.def.files || (L.def.file ? [L.def.file] : []);
+        if (localFileMap) {
+          for (const f of fileList) {
+            const lf = localFileMap.get(f.toLowerCase());
+            if (lf) {
+              const url = URL.createObjectURL(lf);
+              const img = await loadURL(url);
+              URL.revokeObjectURL(url);
+              if (img) { applyTex(L, img); return; }
+            }
+          }
+        }
+        for (const f of fileList) {
+          const img = await loadURL(base + f);
+          if (img) { applyTex(L, img); break; }
+        }
+      }));
+
+      if (cfg.audio?.volume != null) {
+        uiAudioVol.value = cfg.audio.volume;
+        document.getElementById('valVol').textContent = Math.round(cfg.audio.volume * 100) + '%';
+      }
+      if (cfg.audio?.src && !localFileMap) {
+        await tryLoadAudioURL(base + cfg.audio.src, cfg.audio.crossfadeSec ?? 2.5);
+      }
+      refreshStatus();
+    }
+
+    function sampleNarrative(p) {
+      const shots = storyConfig.shots;
+      const n = shots.length;
+      const clamped = Math.min(1, Math.max(0, p));
+      let i = 0;
+      for (; i < n - 2; i++) {
+        if (clamped <= shots[i + 1].t) break;
+      }
+      const s0 = shots[i], s1 = shots[i + 1];
+      const span = Math.max(0.0001, s1.t - s0.t);
+      const rawLocal = (clamped - s0.t) / span;
+      const smoothLocal = rawLocal * rawLocal * (3 - 2 * rawLocal);
+      const u = (i + rawLocal) / (n - 1);
+
+      return {
+        cam: camCurve.getPoint(u),
+        look: lookCurve.getPoint(u),
+        tangent: camCurve.getTangent(u),
+        focusZ: THREE.MathUtils.lerp(s0.focusZ, s1.focusZ, smoothLocal),
+        fov: THREE.MathUtils.lerp(s0.fov, s1.fov, smoothLocal),
+        speed: THREE.MathUtils.lerp(s0.speed, s1.speed, smoothLocal)
+      };
+    }
+
+    // ==================== 导演取景器系统 ====================
+    const directorPanel = document.getElementById('directorPanel');
+    const btnDirectorToggle = document.getElementById('btnDirectorToggle');
+    const shotSelect = document.getElementById('shotSelect');
+    const dirCoordReadout = document.getElementById('dirCoordReadout');
+    const uiDirFov = document.getElementById('dirFov');
+    const uiDirFocusZ = document.getElementById('dirFocusZ');
+    const uiDirShotSpeed = document.getElementById('dirShotSpeed');
+
+    const dirCamPos = new THREE.Vector3(0, 0, 7.2);
+    const dirLookTarget = new THREE.Vector3(0, 0, 0);
+    let dirYaw = 0;
+    let dirPitch = 0;
+    let dirFocusZ = 0;
+    let dirFov = 31.5;
+    let isDraggingView = false;
+    let lastDragX = 0, lastDragY = 0;
+    const keys = {};
+
+    function findChapterNameForT(t) {
+      const chaps = storyConfig?.chapters || [];
+      let label = '';
+      for (let i = chaps.length - 1; i >= 0; i--) {
+        if (t >= chaps[i].tStart - 0.001) { label = chaps[i].short; break; }
+      }
+      return label;
+    }
+
+    function refreshShotDropdown(selectIdx = null) {
+      if (!storyConfig) return;
+      const prevIdx = selectIdx !== null ? selectIdx : parseInt(shotSelect.value || '0', 10);
+      shotSelect.innerHTML = '';
+      (storyConfig.shots || []).forEach((s, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        const chapTag = findChapterNameForT(s.t);
+        opt.textContent = `#${String(idx + 1).padStart(2, '0')} [t=${s.t.toFixed(3)}] ${chapTag}`;
+        shotSelect.appendChild(opt);
+      });
+      const safeIdx = Math.min(Math.max(0, prevIdx), Math.max(0, (storyConfig.shots || []).length - 1));
+      shotSelect.value = String(safeIdx);
+    }
+
+    function applyAnglesToDirLook() {
+      const cosP = Math.cos(dirPitch);
+      const fwd = new THREE.Vector3(
+        -Math.sin(dirYaw) * cosP,
+        Math.sin(dirPitch),
+        -Math.cos(dirYaw) * cosP
+      ).normalize();
+      const distToFocus = Math.max(1.2, Math.abs(dirCamPos.z - dirFocusZ));
+      dirLookTarget.copy(dirCamPos).addScaledVector(fwd, distToFocus);
+    }
+
+    function syncDirectorFromShot(idx) {
+      const shots = storyConfig?.shots || [];
+      const s = shots[idx];
+      if (!s) return;
+      dirCamPos.set(...s.cam);
+      dirLookTarget.set(...s.look);
+      dirFocusZ = s.focusZ;
+      dirFov = s.fov;
+
+      const delta = new THREE.Vector3().subVectors(dirLookTarget, dirCamPos);
+      const len = Math.max(0.001, delta.length());
+      dirPitch = Math.asin(THREE.MathUtils.clamp(delta.y / len, -0.95, 0.95));
+      dirYaw = Math.atan2(-delta.x, -delta.z);
+
+      uiDirFov.value = dirFov.toFixed(1);
+      document.getElementById('valDirFov').textContent = dirFov.toFixed(1) + '°';
+      uiDirFocusZ.value = dirFocusZ.toFixed(2);
+      document.getElementById('valDirFocus').textContent = dirFocusZ.toFixed(2) + 'm';
+      uiDirShotSpeed.value = (s.speed ?? 0.40).toFixed(2);
+      document.getElementById('valDirSpeed').textContent = (s.speed ?? 0.40).toFixed(2);
+
+      progress = s.t;
+      targetProgress = s.t;
+      updateChapterUI(s.t, true);
+    }
+
+    function syncDirectorFromProgress(p) {
+      const shots = storyConfig?.shots || [];
+      let bestIdx = 0, bestDiff = 99;
+      shots.forEach((s, i) => {
+        const d = Math.abs(s.t - p);
+        if (d < bestDiff) { bestDiff = d; bestIdx = i; }
+      });
+      shotSelect.value = String(bestIdx);
+      syncDirectorFromShot(bestIdx);
+    }
+
+    function enterDirectorMode() {
+      modeSelect.value = 'director';
+      isPlaying = false;
+      btnPlayPause.textContent = '继续';
+      panel.classList.add('collapsed');
+      directorPanel.classList.remove('collapsed');
+      btnDirectorToggle.classList.add('active');
+      reticle.classList.add('active');
+      syncDirectorFromProgress(progress);
+    }
+
+    function exitDirectorMode(resumePlay = false) {
+      directorPanel.classList.add('collapsed');
+      btnDirectorToggle.classList.remove('active');
+      reticle.classList.remove('active');
+      if (modeSelect.value === 'director') {
+        modeSelect.value = 'narrative';
+      }
+      if (resumePlay) {
+        isPlaying = true;
+        btnPlayPause.textContent = '暂停';
+      }
+    }
+
+    btnDirectorToggle.onclick = () => {
+      if (modeSelect.value === 'director' && !directorPanel.classList.contains('collapsed')) {
+        exitDirectorMode(false);
+      } else {
+        enterDirectorMode();
+      }
+    };
+
+    document.getElementById('btnExitDirector').onclick = () => exitDirectorMode(true);
+    shotSelect.onchange = () => syncDirectorFromShot(parseInt(shotSelect.value, 10));
+
+    uiDirFov.oninput = () => {
+      dirFov = parseFloat(uiDirFov.value);
+      document.getElementById('valDirFov').textContent = dirFov.toFixed(1) + '°';
+    };
+    uiDirFocusZ.oninput = () => {
+      dirFocusZ = parseFloat(uiDirFocusZ.value);
+      document.getElementById('valDirFocus').textContent = dirFocusZ.toFixed(2) + 'm';
+      applyAnglesToDirLook();
+    };
+    uiDirShotSpeed.oninput = () => {
+      document.getElementById('valDirSpeed').textContent = parseFloat(uiDirShotSpeed.value).toFixed(2);
+    };
+
+    function roundVec3(v) {
+      return [
+        Math.round(v.x * 100) / 100,
+        Math.round(v.y * 100) / 100,
+        Math.round(v.z * 100) / 100
+      ];
+    }
+
+    document.getElementById('btnUpdateShot').onclick = () => {
+      const idx = parseInt(shotSelect.value, 10);
+      const s = storyConfig?.shots?.[idx];
+      if (!s) return;
+      s.cam = roundVec3(dirCamPos);
+      s.look = roundVec3(dirLookTarget);
+      s.focusZ = Math.round(dirFocusZ * 100) / 100;
+      s.fov = Math.round(dirFov * 10) / 10;
+      s.speed = Math.round(parseFloat(uiDirShotSpeed.value) * 100) / 100;
+      rebuildSplinesFromConfig();
+      shotSelect.value = String(idx);
+      dirStatus.textContent = `✅ 已更新 #${idx + 1} 关键帧，点下方「一键保存并更新剧本」写入硬盘`;
+    };
+
+    document.getElementById('btnInsertShot').onclick = () => {
+      const shots = storyConfig?.shots;
+      if (!shots) return;
+      const idx = parseInt(shotSelect.value, 10);
+      const curT = shots[idx]?.t ?? 0.5;
+      const nextT = idx < shots.length - 1 ? shots[idx + 1].t : Math.min(0.995, curT + 0.03);
+      const newT = Math.round(((curT + nextT) * 0.5) * 1000) / 1000;
+      const newShot = {
+        t: newT,
+        cam: roundVec3(dirCamPos),
+        look: roundVec3(dirLookTarget),
+        focusZ: Math.round(dirFocusZ * 100) / 100,
+        fov: Math.round(dirFov * 10) / 10,
+        speed: Math.round(parseFloat(uiDirShotSpeed.value) * 100) / 100
+      };
+      shots.splice(idx + 1, 0, newShot);
+      rebuildSplinesFromConfig();
+      shotSelect.value = String(idx + 1);
+      dirStatus.textContent = `✅ 已插入新关键帧 #${idx + 2} (t=${newT})`;
+    };
+
+    document.getElementById('btnDeleteShot').onclick = () => {
+      const shots = storyConfig?.shots;
+      if (!shots || shots.length <= 3) {
+        dirStatus.textContent = '⚠️ 至少保留 3 个关键帧';
+        return;
+      }
+      const idx = parseInt(shotSelect.value, 10);
+      if (idx === 0 || idx === shots.length - 1) {
+        dirStatus.textContent = '⚠️ 起点与终点定格帧不可删除，可用「覆盖更新」修改';
+        return;
+      }
+      shots.splice(idx, 1);
+      rebuildSplinesFromConfig();
+      const nextIdx = Math.min(idx, shots.length - 1);
+      shotSelect.value = String(nextIdx);
+      syncDirectorFromShot(nextIdx);
+      dirStatus.textContent = `已删除关键帧 #${idx + 1}`;
+    };
+
+    document.getElementById('btnSaveStory').onclick = async () => {
+      if (!storyConfig) return;
+      const jsonStr = JSON.stringify(storyConfig, null, 2);
+
+      try {
+        const res = await fetch('/api/save-story', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: activeStoryPath, data: storyConfig })
+        });
+        if (res.ok) {
+          const info = await res.json();
+          rebuildSplinesFromConfig();
+          dirStatus.textContent = `🎉 已直接写入 ${info.saved} 并即时生效！无需任何手动操作`;
+          statusText.textContent = `✅ 已更新 ${info.saved}`;
+          return;
+        }
+      } catch (_) {}
+
+      try {
+        if (savedFileHandle) {
+          const writable = await savedFileHandle.createWritable();
+          await writable.write(jsonStr);
+          await writable.close();
+          rebuildSplinesFromConfig();
+          dirStatus.textContent = '🎉 已通过本地授权句柄静默覆盖更新 JSON！';
+          return;
+        }
+        if (window.showSaveFilePicker) {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: activeStoryPath.split('/').pop() || 'story.json',
+            types: [{ description: 'Story JSON', accept: { 'application/json': ['.json'] } }]
+          });
+          savedFileHandle = handle;
+          const writable = await handle.createWritable();
+          await writable.write(jsonStr);
+          await writable.close();
+          rebuildSplinesFromConfig();
+          dirStatus.textContent = '🎉 已保存并绑定原文件句柄，下次点击将免弹窗直接覆写！';
+          return;
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = activeStoryPath.split('/').pop() || 'story.json';
+      a.click();
+      dirStatus.textContent = '已导出 JSON（启动 python3 server.py 后可免弹窗直写原目录）';
+    };
+
+    // ==================== 统一文件/文件夹导入 ====================
+    const IMG_EXT = /\.(png|jpe?g|webp)$/i;
+    const AUD_EXT = /\.(mp3|wav|m4a|ogg|aac|flac)$/i;
+
+    async function ingestFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      const fileMap = new Map();
+      let jsonFile = null;
+      const imgFiles = [];
+      let audioFile = null;
+
+      for (const f of files) {
+        const lower = f.name.toLowerCase();
+        fileMap.set(lower, f);
+        if (lower.endsWith('.json') && !jsonFile) jsonFile = f;
+        else if (IMG_EXT.test(lower)) imgFiles.push(f);
+        else if (AUD_EXT.test(lower) && !audioFile) audioFile = f;
+      }
+
+      if (jsonFile) {
+        try {
+          const text = await jsonFile.text();
+          const cfg = JSON.parse(text);
+          const hint = 'stories/' + jsonFile.name;
+          await mountStory(cfg, imgFiles.length ? fileMap : null, hint);
+        } catch (err) {
+          statusText.textContent = '❌ JSON 解析失败：' + err.message;
+        }
+      } else if (imgFiles.length) {
+        for (const f of imgFiles) {
+          const n = f.name.toLowerCase();
+          const target = layers.find(L => {
+            const idMatch = n.includes(L.def.id.toLowerCase());
+            const fnameMatch = (L.def.files || []).some(fn => fn.toLowerCase() === n);
+            return idMatch || fnameMatch;
+          });
+          if (!target) continue;
+          const url = URL.createObjectURL(f);
+          const img = await loadURL(url);
+          URL.revokeObjectURL(url);
+          if (img) applyTex(target, img);
+        }
+      }
+
+      if (audioFile) {
+        const arr = await audioFile.arrayBuffer();
+        await decodeAudioArrayBuffer(arr, audioFile.name, storyConfig?.audio?.crossfadeSec ?? 2.5, true);
+      }
+    }
+
+    const inputAnyFiles = document.getElementById('inputAnyFiles');
+    const inputFolder = document.getElementById('inputFolder');
+    document.getElementById('btnPickFiles').onclick = () => { inputAnyFiles.value = ''; inputAnyFiles.click(); };
+    document.getElementById('btnPickFolder').onclick = () => { inputFolder.value = ''; inputFolder.click(); };
+    inputAnyFiles.onchange = (e) => ingestFiles(e.target.files);
+    inputFolder.onchange = (e) => ingestFiles(e.target.files);
+
+    const dropOverlay = document.getElementById('dropOverlay');
+    window.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.style.display = 'flex'; });
+    window.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) dropOverlay.style.display = 'none'; });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.style.display = 'none';
+      ingestFiles(e.dataTransfer.files);
+    });
+
+    // ==================== 控件绑定 ====================
+    const panel = document.getElementById('panel');
+    const toggleBtn = document.getElementById('togglePanel');
+    toggleBtn.onclick = () => {
+      const c = panel.classList.toggle('collapsed');
+      toggleBtn.textContent = c ? '设置' : '隐藏';
+      if (!c) directorPanel.classList.add('collapsed');
+    };
+
+    modeSelect.onchange = () => {
+      if (modeSelect.value === 'director') enterDirectorMode();
+      else {
+        directorPanel.classList.add('collapsed');
+        btnDirectorToggle.classList.remove('active');
+        reticle.classList.remove('active');
+      }
+    };
+
+    uiSpeed.oninput = () => document.getElementById('valSpeed').textContent = parseFloat(uiSpeed.value).toFixed(2) + 'x';
+    uiBokeh.oninput = () => document.getElementById('valBokeh').textContent = parseFloat(uiBokeh.value).toFixed(4);
+    uiGraceBank.oninput = () => document.getElementById('valGraceBank').textContent = parseFloat(uiGraceBank.value).toFixed(2);
+    uiSpotLevel.oninput = () => {
+      const v = parseFloat(uiSpotLevel.value);
+      document.getElementById('valLight').textContent = v.toFixed(2);
+      layers.forEach(L => L.mat.uniforms.uSpotIntensity.value = v);
+    };
+    uiStageBox.onchange = () => { if (theaterGroup) theaterGroup.visible = uiStageBox.checked; };
+    uiCaptions.onchange = () => {
+      captionBox.classList.toggle('hidden', !uiCaptions.checked);
+      placard.classList.toggle('hidden', !uiCaptions.checked);
+    };
+    uiEnv.onchange = () => {
+      if (groundMesh) groundMesh.visible = uiEnv.checked;
+      if (dustPoints) dustPoints.visible = uiEnv.checked;
+    };
+    uiAutoKey.onchange = () => {
+      const v = uiAutoKey.checked ? 1.0 : 0.0;
+      layers.forEach(L => L.mat.uniforms.uAutoKeyWhite.value = v);
+    };
+    formatSelect.onchange = () => {
+      if (!isRecording) {
+        const ext = formatSelect.value === 'mp4' ? 'MP4' : 'WebM';
+        btnRecord.textContent = `录制 1080p 音画字幕成片（${ext}）`;
+      }
+    };
+
+    btnPlayPause.onclick = () => {
+      if (modeSelect.value === 'director') {
+        exitDirectorMode(true);
+        return;
+      }
+      isPlaying = !isPlaying;
+      btnPlayPause.textContent = isPlaying ? '暂停' : '继续';
+      if (audioEnabled && audioCtx) {
+        if (isPlaying) audioCtx.resume();
+        else audioCtx.suspend();
+      }
+    };
+    uiSlider.oninput = () => {
+      if (modeSelect.value === 'director') exitDirectorMode(false);
+      progress = parseFloat(uiSlider.value);
+      targetProgress = progress;
+      if (modeSelect.value === 'narrative') {
+        isPlaying = false;
+        btnPlayPause.textContent = '继续';
+      }
+    };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (modeSelect.value !== 'director') return;
+      isDraggingView = true;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { isDraggingView = false; });
+
+    window.addEventListener('wheel', (e) => {
+      if (!storyConfig) return;
+      if (modeSelect.value === 'director') {
+        const step = e.deltaY * 0.0022;
+        const fwd = new THREE.Vector3().subVectors(dirLookTarget, dirCamPos).normalize();
+        dirCamPos.addScaledVector(fwd, -step);
+        applyAnglesToDirLook();
+        return;
+      }
+      if (modeSelect.value === 'narrative') modeSelect.value = 'scrub';
+      targetProgress = Math.min(1, Math.max(0, targetProgress + e.deltaY * 0.00024));
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space' && modeSelect.value !== 'director') {
+        e.preventDefault();
+        btnPlayPause.click();
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+    window.addEventListener('pointermove', (e) => {
+      if (modeSelect.value === 'director' && isDraggingView) {
+        const dx = e.clientX - lastDragX;
+        const dy = e.clientY - lastDragY;
+        lastDragX = e.clientX;
+        lastDragY = e.clientY;
+        dirYaw -= dx * 0.0022;
+        dirPitch = THREE.MathUtils.clamp(dirPitch - dy * 0.0022, -1.1, 1.1);
+        applyAnglesToDirLook();
+        return;
+      }
+      mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.ty = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+
+    let stageW = 1280, stageH = 720;
+    function resize() {
+      let w, h;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      if (aspectSelect.value === 'cinema') {
+        if (vw / vh > 16 / 9) { h = vh; w = Math.round(h * 16 / 9); }
+        else { w = vw; h = Math.round(w * 9 / 16); }
+      } else if (aspectSelect.value === 'wide') {
+        if (vw / vh > 2.35) { h = vh; w = Math.round(h * 2.35); }
+        else { w = vw; h = Math.round(w / 2.35); }
+      } else if (aspectSelect.value === 'square') {
+        const s = Math.min(vw, vh); w = s; h = s;
+      } else {
+        w = vw; h = vh;
+      }
+      stageW = w;
+      stageH = h;
+      stage.style.width = w + 'px';
+      stage.style.height = h + 'px';
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+      placardCacheDirty = true;
+      captionCacheDirty = true;
+    }
+    aspectSelect.onchange = resize;
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ==================== 离屏合成与静态文字缓存 ====================
+    const recordCanvas = document.createElement('canvas');
+    recordCanvas.style.cssText = 'position:fixed;left:-9999px;top:0;pointer-events:none;';
+    document.body.appendChild(recordCanvas);
+    const recCtx = recordCanvas.getContext('2d', { alpha: false });
+
+    const placardCanvas = document.createElement('canvas');
+    const placardCtx = placardCanvas.getContext('2d');
+    const captionCanvas = document.createElement('canvas');
+    const captionCtx = captionCanvas.getContext('2d');
+
+    let recorder = null;
+    let recVideoTrack = null;
+    let chunks = [];
+    let isRecording = false;
+    let autoStopAtCycleEnd = false;
+    let endHoldTimer = 0;
+    let activeRecExt = 'mp4';
+    const btnRecord = document.getElementById('btnRecord');
+
+    const SANS_FONT_STACK = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+
+    function wrapMixedText(ctx, text, maxWidth) {
+      if (!text) return [];
+      const lines = [];
+      let line = '';
+      const tokens = text.match(/[A-Za-z0-9.,:;!?'"-]+|\s+|./g) || [];
+      for (const tok of tokens) {
+        const test = line + tok;
+        if (ctx.measureText(test).width > maxWidth && line.trim().length > 0) {
+          lines.push(line.trimEnd());
+          line = tok.trimStart();
+        } else {
+          line = test;
+        }
+      }
+      if (line.trim().length > 0) lines.push(line.trimEnd());
+      return lines;
+    }
+
+    function drawCleanShadowText(ctx, text, x, y, letterSpacing, scale) {
+      if (!text) return;
+      const drawPass = () => {
+        if (!letterSpacing) {
+          ctx.fillText(text, x, y);
+          return;
+        }
+        let curX = x;
+        for (const ch of text) {
+          ctx.fillText(ch, curX, y);
+          curX += ctx.measureText(ch).width + letterSpacing;
+        }
+      };
+
+      ctx.shadowColor = 'rgba(6, 4, 3, 0.78)';
+      ctx.shadowBlur = 16 * scale;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 2 * scale;
+      drawPass();
+
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.96)';
+      ctx.shadowBlur = 3.5 * scale;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 1.2 * scale;
+      drawPass();
+    }
+
+    function getTargetRecordSize() {
+      const aspect = stageW / Math.max(1, stageH);
+      let w, h;
+      if (aspect >= 1.0) {
+        w = 1920;
+        h = Math.round(1920 / aspect);
+      } else {
+        h = 1080;
+        w = Math.round(1080 * aspect);
+      }
+      w = Math.max(320, Math.floor(w / 2) * 2);
+      h = Math.max(320, Math.floor(h / 2) * 2);
+      return { w, h };
+    }
+
+    function rebuildPlacardCache(recW, recH) {
+      placardCanvas.width = recW;
+      placardCanvas.height = recH;
+      placardCtx.clearRect(0, 0, recW, recH);
+
+      const scale = recH / 720;
+      const padX = Math.round(32 * scale);
+      const padTop = Math.round(26 * scale);
+      placardCtx.textBaseline = 'top';
+
+      const pTitle = placardTitle.textContent || '';
+      const pMeta = placardMeta.textContent || '';
+
+      placardCtx.font = `500 ${15 * scale}px ${SANS_FONT_STACK}`;
+      placardCtx.fillStyle = 'rgba(246, 239, 226, 0.92)';
+      drawCleanShadowText(placardCtx, pTitle, padX, padTop, 1.3 * scale, scale);
+
+      placardCtx.font = `400 ${11 * scale}px ${SANS_FONT_STACK}`;
+      placardCtx.fillStyle = 'rgba(216, 178, 114, 0.86)';
+      drawCleanShadowText(placardCtx, pMeta, padX, padTop + 22 * scale, 0.8 * scale, scale);
+      placardCacheDirty = false;
+    }
+
+    function rebuildCaptionCache(recW, recH) {
+      captionCanvas.width = recW;
+      captionCanvas.height = recH;
+      captionCtx.clearRect(0, 0, recW, recH);
+
+      if (!burnedChapter.title && !burnedChapter.desc) {
+        captionCacheDirty = false;
+        return;
+      }
+
+      const scale = recH / 720;
+      const padX = Math.round(32 * scale);
+      const padBottom = Math.round(Math.max(34 * scale, recH * 0.062));
+      const maxTextW = Math.min(480 * scale, recW * 0.56);
+
+      const actFontSize = 11 * scale;
+      const titleFontSize = 21 * scale;
+      const descFontSize = 13.5 * scale;
+      const descLineH = descFontSize * 1.72;
+
+      captionCtx.textBaseline = 'top';
+      captionCtx.font = `400 ${descFontSize}px ${SANS_FONT_STACK}`;
+      const descLines = wrapMixedText(captionCtx, burnedChapter.desc, maxTextW);
+
+      const totalDescH = descLines.length * descLineH;
+      const titleBlockH = titleFontSize * 1.32 + 6 * scale;
+      const actBlockH = actFontSize * 1.45 + 5 * scale;
+      const blockTop = recH - padBottom - totalDescH - titleBlockH - actBlockH;
+
+      captionCtx.font = `600 ${actFontSize}px ${SANS_FONT_STACK}`;
+      captionCtx.fillStyle = '#dfb977';
+      drawCleanShadowText(captionCtx, (burnedChapter.act || '').toUpperCase(), padX, blockTop, 1.9 * scale, scale);
+
+      captionCtx.font = `600 ${titleFontSize}px ${SANS_FONT_STACK}`;
+      captionCtx.fillStyle = '#f7f1e6';
+      drawCleanShadowText(captionCtx, burnedChapter.title || '', padX, blockTop + actBlockH, 0.8 * scale, scale);
+
+      captionCtx.font = `400 ${descFontSize}px ${SANS_FONT_STACK}`;
+      captionCtx.fillStyle = 'rgba(240, 232, 218, 0.92)';
+      const descStartY = blockTop + actBlockH + titleBlockH;
+      descLines.forEach((ln, idx) => {
+        drawCleanShadowText(captionCtx, ln, padX, descStartY + idx * descLineH, 0, scale);
+      });
+
+      captionCacheDirty = false;
+    }
+
+    function compositeRecordFrame() {
+      const src = renderer.domElement;
+      const { w: recW, h: recH } = getTargetRecordSize();
+      if (recordCanvas.width !== recW || recordCanvas.height !== recH) {
+        recordCanvas.width = recW;
+        recordCanvas.height = recH;
+        placardCacheDirty = true;
+        captionCacheDirty = true;
+      }
+
+      recCtx.globalAlpha = 1.0;
+      recCtx.drawImage(src, 0, 0, recW, recH);
+
+      if (uiCaptions.checked && storyConfig) {
+        if (placardCacheDirty || placardCanvas.width !== recW || placardCanvas.height !== recH) {
+          rebuildPlacardCache(recW, recH);
+        }
+        if (captionCacheDirty || captionCanvas.width !== recW || captionCanvas.height !== recH) {
+          rebuildCaptionCache(recW, recH);
+        }
+        recCtx.drawImage(placardCanvas, 0, 0);
+        if (captionFadeAlpha > 0.01) {
+          recCtx.globalAlpha = captionFadeAlpha;
+          recCtx.drawImage(captionCanvas, 0, 0);
+          recCtx.globalAlpha = 1.0;
+        }
+      }
+
+      if (recVideoTrack && typeof recVideoTrack.requestFrame === 'function') {
+        recVideoTrack.requestFrame();
+      }
+    }
+
+    function pickRecorderFormat(preferMp4, hasAudio) {
+      const mp4WithAudio = [
+        'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4'
+      ];
+      const mp4VideoOnly = [
+        'video/mp4;codecs=avc1.4d002a',
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4;codecs=avc1',
+        'video/mp4'
+      ];
+      const webmList = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm;codecs=vp9',
+        'video/webm'
+      ];
+
+      if (preferMp4) {
+        const list = hasAudio ? mp4WithAudio : mp4VideoOnly;
+        for (const mime of list) {
+          if (MediaRecorder.isTypeSupported(mime)) {
+            return { mimeType: mime, ext: 'mp4' };
+          }
+        }
+      }
+      for (const mime of webmList) {
+        if (MediaRecorder.isTypeSupported(mime)) {
+          return { mimeType: mime, ext: 'webm' };
+        }
+      }
+      return { mimeType: '', ext: 'webm' };
+    }
+
+    function stopRecordingNow() {
+      if (recorder && recorder.state === 'recording') {
+        isRecording = false;
+        autoStopAtCycleEnd = false;
+        endHoldTimer = 0;
+        recVideoTrack = null;
+        recorder.stop();
+        const extLabel = formatSelect.value === 'mp4' ? 'MP4' : 'WebM';
+        btnRecord.textContent = `录制 1080p 音画字幕成片（${extLabel}）`;
+        btnRecord.classList.remove('recording');
+      }
+    }
+
+    btnRecord.onclick = () => {
+      if (isRecording) {
+        stopRecordingNow();
+        return;
+      }
+
+      if (modeSelect.value === 'director') exitDirectorMode(true);
+
+      autoStopAtCycleEnd = uiRecordFull.checked;
+      endHoldTimer = 0;
+      if (autoStopAtCycleEnd && storyConfig?.shots?.length) {
+        modeSelect.value = 'narrative';
+        isPlaying = true;
+        btnPlayPause.textContent = '暂停';
+        progress = 0.0;
+        targetProgress = 0.0;
+        activeChapterIdx = -1;
+        pendingChapter = null;
+        captionFadeAlpha = 1.0;
+        const s0 = storyConfig.shots[0];
+        smoothCam.set(...s0.cam);
+        smoothLook.set(...s0.look);
+        smoothLightTarget.set(...s0.look);
+        smoothFocusZ = s0.focusZ;
+        smoothFov = s0.fov;
+        smoothRoll = 0;
+        updateChapterUI(0.0, true);
+        if (seamlessBuffer && !audioEnabled) startAudioLoop();
+      }
+
+      composer.render();
+      compositeRecordFrame();
+
+      const videoStream = recordCanvas.captureStream(0);
+      recVideoTrack = videoStream.getVideoTracks()[0] || null;
+      const tracks = recVideoTrack ? [recVideoTrack] : [];
+      const hasAudio = !!(audioEnabled && audioDestNode);
+      if (hasAudio) {
+        tracks.push(...audioDestNode.stream.getAudioTracks());
+      }
+      const combined = new MediaStream(tracks);
+
+      const preferMp4 = formatSelect.value === 'mp4';
+      const picked = pickRecorderFormat(preferMp4, hasAudio);
+      activeRecExt = picked.ext;
+
+      const recOpts = { videoBitsPerSecond: 12_000_000 };
+      if (picked.mimeType) recOpts.mimeType = picked.mimeType;
+
+      try {
+        recorder = new MediaRecorder(combined, recOpts);
+      } catch (_) {
+        activeRecExt = 'webm';
+        recorder = new MediaRecorder(combined, { videoBitsPerSecond: 12_000_000 });
+      }
+
+      chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blobType = activeRecExt === 'mp4' ? 'video/mp4' : 'video/webm';
+        const blob = new Blob(chunks, { type: blobType });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${storyConfig?.artwork?.id || 'visual_reading'}_cinema.${activeRecExt}`;
+        a.click();
+      };
+
+      recorder.start(1000);
+      isRecording = true;
+      if (recVideoTrack && typeof recVideoTrack.requestFrame === 'function') {
+        recVideoTrack.requestFrame();
+      }
+      btnRecord.textContent = `录制中 0% · 点击提前保存`;
+      btnRecord.classList.add('recording');
+    };
+
+    function updateChapterUI(p, immediate = false) {
+      const chapters = storyConfig.chapters || [];
+      let idx = 0;
+      for (let i = chapters.length - 1; i >= 0; i--) {
+        if (p >= chapters[i].tStart) { idx = i; break; }
+      }
+      if (idx !== activeChapterIdx && chapters[idx]) {
+        activeChapterIdx = idx;
+        const c = chapters[idx];
+        const nextData = {
+          act: c.act || `ACT ${String(idx + 1).padStart(2, '0')} / ${String(chapters.length).padStart(2, '0')}`,
+          title: c.title || '',
+          desc: c.desc || ''
+        };
+        chapButtons.forEach((b, j) => b.classList.toggle('active', j === idx));
+
+        if (immediate || !burnedChapter.title) {
+          burnedChapter = nextData;
+          pendingChapter = null;
+          captionFadeAlpha = 1.0;
+          captionCacheDirty = true;
+          capAct.textContent = nextData.act;
+          capTitle.textContent = nextData.title;
+          capDesc.textContent = nextData.desc;
+          captionBox.style.opacity = '1';
+        } else {
+          pendingChapter = nextData;
+        }
+      }
+    }
+
+    function stepCaptionTransition(dt) {
+      if (pendingChapter) {
+        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 4.2);
+        if (captionFadeAlpha <= 0.01) {
+          burnedChapter = pendingChapter;
+          pendingChapter = null;
+          captionCacheDirty = true;
+          capAct.textContent = burnedChapter.act;
+          capTitle.textContent = burnedChapter.title;
+          capDesc.textContent = burnedChapter.desc;
+        }
+      } else if (captionFadeAlpha < 1.0) {
+        captionFadeAlpha = Math.min(1.0, captionFadeAlpha + dt * 2.4);
+      }
+      if (uiCaptions.checked) {
+        captionBox.style.opacity = captionFadeAlpha.toFixed(3);
+      }
+    }
+
+    // ==================== 零抖动液态叙事主循环 ====================
+    const clock = new THREE.Clock();
+    const lookMatrix = new THREE.Matrix4();
+    const qBase = new THREE.Quaternion();
+    const qRoll = new THREE.Quaternion();
+    const localForwardAxis = new THREE.Vector3(0, 0, -1);
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const smoothCam = new THREE.Vector3(0, 0, 7.2);
+    const smoothLook = new THREE.Vector3(0, 0, 0);
+    const smoothLightTarget = new THREE.Vector3(0, 0, 0);
+    const tmpCam = new THREE.Vector3();
+    const tmpLook = new THREE.Vector3();
+
+    let smoothRoll = 0;
+    let smoothFov = 31.5;
+    let smoothFocusZ = 0.0;
+
+    function smoothstep(a, b, x) {
+      const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return k * k * (3 - 2 * k);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!storyConfig || !camCurve) return;
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      mouse.x += (mouse.tx - mouse.x) * 0.04;
+      mouse.y += (mouse.ty - mouse.y) * 0.04;
+
+      if (modeSelect.value === 'director') {
+        const fine = (keys['ShiftLeft'] || keys['ShiftRight']) ? 0.35 : 1.0;
+        const moveSpd = 2.2 * fine * dt;
+        const forward = new THREE.Vector3().subVectors(dirLookTarget, dirCamPos);
+        forward.y = 0;
+        if (forward.lengthSq() > 0.0001) forward.normalize();
+        const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
+
+        let moved = false;
+        if (keys['KeyW'] || keys['ArrowUp']) { dirCamPos.addScaledVector(forward, moveSpd); moved = true; }
+        if (keys['KeyS'] || keys['ArrowDown']) { dirCamPos.addScaledVector(forward, -moveSpd); moved = true; }
+        if (keys['KeyD'] || keys['ArrowRight']) { dirCamPos.addScaledVector(right, moveSpd); moved = true; }
+        if (keys['KeyA'] || keys['ArrowLeft']) { dirCamPos.addScaledVector(right, -moveSpd); moved = true; }
+        if (keys['KeyE']) { dirCamPos.y += moveSpd * 0.85; moved = true; }
+        if (keys['KeyQ']) { dirCamPos.y -= moveSpd * 0.85; moved = true; }
+
+        if (moved) applyAnglesToDirLook();
+
+        const alpha = 1.0 - Math.exp(-dt * 14.0);
+        smoothCam.lerp(dirCamPos, alpha);
+        smoothLook.lerp(dirLookTarget, alpha);
+        smoothLightTarget.lerp(dirLookTarget, alpha);
+        smoothRoll += (0 - smoothRoll) * alpha;
+        smoothFov += (dirFov - smoothFov) * alpha;
+        smoothFocusZ += (dirFocusZ - smoothFocusZ) * alpha;
+
+        camera.position.copy(smoothCam);
+        camera.lookAt(smoothLook);
+        if (Math.abs(camera.fov - smoothFov) > 0.015) {
+          camera.fov = smoothFov;
+          camera.updateProjectionMatrix();
+        }
+
+        dirCoordReadout.innerHTML =
+          `cam: [${dirCamPos.x.toFixed(2)}, ${dirCamPos.y.toFixed(2)}, ${dirCamPos.z.toFixed(2)}]<br/>` +
+          `look: [${dirLookTarget.x.toFixed(2)}, ${dirLookTarget.y.toFixed(2)}, ${dirLookTarget.z.toFixed(2)}]`;
+      } else {
+        const sampleNow = sampleNarrative(progress);
+
+        if (modeSelect.value === 'narrative') {
+          if (isPlaying) {
+            const basePace = storyConfig.artwork.defaultPace ?? 0.030;
+            const pace = parseFloat(uiSpeed.value) * basePace;
+            const nextP = progress + dt * pace * sampleNow.speed;
+            if (isRecording && autoStopAtCycleEnd && nextP >= 1.0) {
+              progress = 1.0;
+              targetProgress = 1.0;
+              endHoldTimer += dt;
+            } else {
+              progress = nextP % 1.0;
+              targetProgress = progress;
+            }
+          }
+        } else {
+          progress += (targetProgress - progress) * 0.07;
+        }
+
+        const st = sampleNarrative(progress);
+        const mouseWeight = isRecording ? 0.0 : 1.0;
+        const edgeCalm = smoothstep(0.01, 0.05, progress) * (1.0 - smoothstep(0.968, 0.985, progress));
+
+        tmpCam.set(
+          st.cam.x + mouse.x * 0.08 * edgeCalm * mouseWeight,
+          st.cam.y + mouse.y * 0.05 * edgeCalm * mouseWeight,
+          st.cam.z
+        );
+        tmpLook.set(
+          st.look.x + mouse.x * 0.14 * edgeCalm * mouseWeight,
+          st.look.y + mouse.y * 0.10 * edgeCalm * mouseWeight,
+          st.look.z
+        );
+
+        const dampRate = progress > 0.96 ? 10.5 : 7.2;
+        const lerpAlpha = 1.0 - Math.exp(-dt * dampRate);
+        smoothCam.lerp(tmpCam, lerpAlpha);
+        smoothLook.lerp(tmpLook, lerpAlpha);
+        smoothLightTarget.lerp(st.look, 1.0 - Math.exp(-dt * 4.5));
+
+        const graceBank = parseFloat(uiGraceBank.value);
+        const targetRoll = THREE.MathUtils.clamp(-st.tangent.x * 0.10 * graceBank, -0.085, 0.085) * edgeCalm;
+        smoothRoll += (targetRoll - smoothRoll) * (1.0 - Math.exp(-dt * 4.2));
+
+        camera.position.copy(smoothCam);
+        lookMatrix.lookAt(smoothCam, smoothLook, worldUp);
+        qBase.setFromRotationMatrix(lookMatrix);
+        qRoll.setFromAxisAngle(localForwardAxis, smoothRoll);
+        camera.quaternion.copy(qBase).multiply(qRoll);
+
+        smoothFov += (st.fov - smoothFov) * (1.0 - Math.exp(-dt * 4.2));
+        if (Math.abs(camera.fov - smoothFov) > 0.015) {
+          camera.fov = smoothFov;
+          camera.updateProjectionMatrix();
+        }
+
+        smoothFocusZ += (st.focusZ - smoothFocusZ) * (1.0 - Math.exp(-dt * 4.0));
+      }
+
+      const maxBokeh = parseFloat(uiBokeh.value);
+      const dofActive = modeSelect.value === 'director'
+        ? 1.0
+        : smoothstep(0.025, 0.085, progress) * (1.0 - smoothstep(0.968, 0.985, progress));
+
+      layers.forEach((L) => {
+        const dz = smoothCam.z - L.mesh.position.z;
+        L.mat.uniforms.uSpotPos.value.set(smoothCam.x - 1.1, smoothCam.y + 2.0, smoothCam.z + 1.2);
+        L.mat.uniforms.uSpotTarget.value.copy(smoothLightTarget);
+
+        if (!L.def.isBg) {
+          const [nfMin, nfMax] = L.def.nearFade || [0.18, 0.78];
+          L.mat.uniforms.uNearFade.value = smoothstep(nfMin, nfMax, dz);
+        }
+
+        const focusErr = Math.abs(L.mesh.position.z - smoothFocusZ);
+        const blur = Math.min(maxBokeh, (focusErr / 3.4) * maxBokeh) * dofActive;
+        L.mat.uniforms.uBlur.value = blur;
+      });
+
+      if (dustPoints) {
+        dustPoints.rotation.y = Math.sin(elapsed * 0.04) * 0.02;
+        dustPoints.position.y = Math.sin(elapsed * 0.12) * 0.03;
+      }
+
+      const pct = Math.round(progress * 100);
+      uiSlider.value = progress.toFixed(4);
+      progressPct.textContent = pct + '%';
+      updateChapterUI(progress);
+      stepCaptionTransition(dt);
+
+      composer.render();
+
+      if (isRecording) {
+        compositeRecordFrame();
+        if (autoStopAtCycleEnd) {
+          btnRecord.textContent = `录制中 ${pct}% · 点击提前保存`;
+          if (progress >= 1.0 && endHoldTimer >= 0.8) {
+            stopRecordingNow();
+          }
+        }
+      }
+    }
+
+    (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const storyUrl = params.get('story') || './stories/adoration.json';
+      try {
+        const res = await fetch(storyUrl, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const cfg = await res.json();
+        await mountStory(cfg, null, storyUrl);
+      } catch (_) {
+        statusText.textContent = '未检测到默认剧本，请点击上方按钮选择文件夹或 JSON 文件';
+      }
+      updateAudioBtn();
+      animate();
+    })();
+  </script>
+</body>
+</html>
