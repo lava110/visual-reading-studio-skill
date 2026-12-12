@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>视觉化阅读 · 通用 3D 叙事观展引擎 v2.0</title>
+  <title>视觉化阅读 · 展陈级 3D 叙事观展引擎 v2.1</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #080605;
+      background: #060504;
       color: #ede6da;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
       width: 100vw;
@@ -23,10 +23,54 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 32px 110px rgba(0, 0, 0, 0.92);
+      box-shadow: 0 36px 120px rgba(0, 0, 0, 0.96);
       overflow: hidden;
+      background: #060504;
     }
     canvas { display: block; }
+
+    /* 片头片名卡与片尾渐黑仪式层（录制期间实时同步视觉反馈） */
+    #ritualOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 21;
+      pointer-events: none;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: rgba(6, 5, 4, 0);
+    }
+    #ritualCard {
+      text-align: center;
+      opacity: 0;
+      padding: 0 32px;
+    }
+    .ritual-title {
+      font-size: 30px;
+      font-weight: 500;
+      color: #f7f1e6;
+      letter-spacing: 5px;
+      margin-bottom: 10px;
+    }
+    .ritual-sub {
+      font-size: 13px;
+      font-weight: 400;
+      color: rgba(235, 224, 206, 0.72);
+      letter-spacing: 2.2px;
+      margin-bottom: 16px;
+    }
+    .ritual-rule {
+      width: 38px;
+      height: 1px;
+      background: rgba(216, 178, 114, 0.68);
+      margin: 0 auto 14px;
+    }
+    .ritual-meta {
+      font-size: 12px;
+      color: rgba(216, 178, 114, 0.88);
+      letter-spacing: 1.8px;
+    }
 
     #reticle {
       position: absolute;
@@ -74,62 +118,64 @@
 
     #placard {
       position: absolute;
-      top: 22px;
-      left: 28px;
+      top: 24px;
+      left: 30px;
       z-index: 18;
       pointer-events: none;
       transition: opacity 0.45s ease;
     }
     #placard.hidden { opacity: 0; }
     .placard-title {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 500;
-      color: rgba(246, 239, 226, 0.92);
-      letter-spacing: 1.4px;
+      color: rgba(246, 239, 226, 0.90);
+      letter-spacing: 1.6px;
       text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.95);
     }
     .placard-meta {
       font-size: 11px;
-      color: rgba(216, 178, 114, 0.85);
-      letter-spacing: 0.9px;
+      color: rgba(216, 178, 114, 0.82);
+      letter-spacing: 1.1px;
       margin-top: 3px;
       text-shadow: 0 1px 10px rgba(0, 0, 0, 0.92);
     }
 
+    /* 美术馆画册图注级排版：暖金垂线锚点 + 20~24字精致窄栏 + 呼吸上浮 */
     #captionBox {
       position: absolute;
-      left: 28px;
+      left: 30px;
       bottom: 118px;
-      max-width: min(460px, 68%);
+      max-width: min(356px, 56%);
+      padding-left: 15px;
+      border-left: 1.5px solid rgba(218, 179, 114, 0.72);
       z-index: 18;
       pointer-events: none;
-      transition: opacity 0.35s ease, transform 0.35s ease;
+      will-change: opacity, transform;
     }
     #captionBox.hidden {
       opacity: 0 !important;
-      transform: translateY(6px);
     }
     .cap-act {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
-      letter-spacing: 2.0px;
+      letter-spacing: 2.3px;
       color: #dfb977;
-      margin-bottom: 5px;
+      margin-bottom: 6px;
       text-transform: uppercase;
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92), 0 1px 3px rgba(0, 0, 0, 0.96);
     }
     .cap-title {
-      font-size: 21px;
+      font-size: 20px;
       font-weight: 600;
       color: #f7f1e6;
-      letter-spacing: 0.8px;
-      margin-bottom: 7px;
+      letter-spacing: 0.9px;
+      margin-bottom: 8px;
       text-shadow: 0 2px 16px rgba(0, 0, 0, 0.92), 0 1px 4px rgba(0, 0, 0, 0.96);
     }
     .cap-desc {
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 400;
-      line-height: 1.72;
+      line-height: 1.78;
       color: rgba(240, 232, 218, 0.92);
       text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92), 0 1px 3px rgba(0, 0, 0, 0.96);
     }
@@ -243,10 +289,10 @@
       position: fixed;
       top: 52px;
       right: 16px;
-      width: 308px;
+      width: 312px;
       max-height: calc(100vh - 170px);
       overflow-y: auto;
-      background: rgba(14, 11, 9, 0.93);
+      background: rgba(14, 11, 9, 0.94);
       backdrop-filter: blur(16px);
       border: 1px solid rgba(242, 212, 160, 0.16);
       border-radius: 12px;
@@ -256,7 +302,7 @@
       transition: transform 0.22s ease, opacity 0.22s ease;
     }
     .side-panel.collapsed {
-      transform: translateX(335px);
+      transform: translateX(340px);
       opacity: 0;
       pointer-events: none;
     }
@@ -366,6 +412,15 @@
 </head>
 <body>
   <div id="stage">
+    <div id="ritualOverlay">
+      <div id="ritualCard">
+        <div id="ritualTitle" class="ritual-title"></div>
+        <div id="ritualSub" class="ritual-sub"></div>
+        <div class="ritual-rule"></div>
+        <div id="ritualMeta" class="ritual-meta"></div>
+      </div>
+    </div>
+
     <div id="reticle">
       <div class="reticle-grid"></div>
       <div class="reticle-cross"></div>
@@ -374,7 +429,7 @@
 
     <div id="placard">
       <div id="placardTitle" class="placard-title">加载中…</div>
-      <div id="placardMeta" class="placard-meta">Visual Reading Engine v2.0</div>
+      <div id="placardMeta" class="placard-meta">Visual Reading Engine v2.1</div>
     </div>
 
     <div id="captionBox">
@@ -434,7 +489,7 @@
   </div>
 
   <div id="panel" class="side-panel collapsed">
-    <h3>视觉化阅读 · 引擎控制台 v2.0</h3>
+    <h3>视觉化阅读 · 展陈美学控制台 v2.1</h3>
     <div id="statusText" class="status">正在读取剧本配置…</div>
 
     <button id="btnPickFiles" class="panel-btn dashed">选择文件（JSON / 图层 / 配乐 多选）</button>
@@ -459,6 +514,15 @@
       </select>
     </div>
 
+    <div class="group">
+      <label>画作介质物理质感</label>
+      <select id="mediumSelect">
+        <option value="oil_impasto">厚涂油画（亮部清漆微光 · 暗部吸光）</option>
+        <option value="wood_panel">木板底稿 / 坦培拉（温润哑光丝缎）</option>
+        <option value="fresco">湿壁画（古典矿物质纯哑光）</option>
+      </select>
+    </div>
+
     <div class="divider"></div>
 
     <div class="group">
@@ -472,12 +536,27 @@
     </div>
 
     <div class="group">
+      <label>焦点呼吸压暗（策展暗室聚焦） <span id="valFocusDim">18%</span></label>
+      <input id="focusDim" type="range" min="0" max="0.38" step="0.02" value="0.18" />
+    </div>
+
+    <div class="group">
+      <label>胶片有机微颗粒（去色带/粘合空间） <span id="valGrain">2.2%</span></label>
+      <input id="filmGrain" type="range" min="0" max="0.06" step="0.002" value="0.022" />
+    </div>
+
+    <div class="group">
+      <label>光学暗角浓度 <span id="valVignette">32%</span></label>
+      <input id="vignetteLevel" type="range" min="0" max="0.65" step="0.02" value="0.32" />
+    </div>
+
+    <div class="group">
       <label>滑翔微倾优雅度（0 = 纯平摇臂） <span id="valGraceBank">0.45</span></label>
       <input id="graceBank" type="range" min="0" max="1.2" step="0.05" value="0.45" />
     </div>
 
     <div class="group">
-      <label>画廊暖光聚光亮度 <span id="valLight">1.05</span></label>
+      <label>画廊主光亮度 <span id="valLight">1.05</span></label>
       <input id="spotLevel" type="range" min="0.4" max="1.8" step="0.05" value="1.05" />
     </div>
 
@@ -492,11 +571,11 @@
     </label>
     <label class="row-check">
       <input id="toggleEnv" type="checkbox" checked />
-      显示 3D 地形与画廊微尘
+      显示画廊空间微尘
     </label>
     <label class="row-check">
       <input id="showCaptions" type="checkbox" checked />
-      显示并烧录策展铭牌与叙事字幕
+      显示并烧录策展铭牌与画册金线字幕
     </label>
     <label class="row-check">
       <input id="autoKeyWhite" type="checkbox" />
@@ -515,7 +594,11 @@
       <input id="recordFullCycle" type="checkbox" checked />
       录制自动从第 1 幕开始并在终幕自动停止
     </label>
-    <button id="btnRecord" class="panel-btn">录制 1080p 音画字幕成片（MP4）</button>
+    <label class="row-check">
+      <input id="recordFilmRitual" type="checkbox" checked />
+      录制包含片头片名淡入与片尾音画渐弱
+    </label>
+    <button id="btnRecord" class="panel-btn">录制 1080p 展陈音画成片（MP4）</button>
   </div>
 
   <div id="hud">
@@ -534,10 +617,11 @@
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
     const stage = document.getElementById('stage');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c0907);
+    scene.background = new THREE.Color(0x070504);
 
     const camera = new THREE.PerspectiveCamera(31.5, 16 / 9, 0.05, 95);
     camera.position.set(0, 0, 7.2);
@@ -550,17 +634,72 @@
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.14, 0.70, 0.86);
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.12, 0.72, 0.88);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
+    // v2.1 后处理：有机胶片微颗粒 + 光学镜头暗角（消解 MP4 暗部色带并统一多图层光学质感）
+    const FilmFinishShader = {
+      uniforms: {
+        tDiffuse: { value: null },
+        uTime: { value: 0.0 },
+        uGrain: { value: 0.022 },
+        uVignette: { value: 0.32 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        uniform sampler2D tDiffuse;
+        uniform float uTime;
+        uniform float uGrain;
+        uniform float uVignette;
+        varying vec2 vUv;
+
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+
+        void main() {
+          vec4 col = texture2D(tDiffuse, vUv);
+
+          // 柔和光学暗角
+          vec2 d = (vUv - 0.5) * vec2(1.18, 1.0);
+          float dist = length(d);
+          float vig = 1.0 - smoothstep(0.42, 1.12, dist) * uVignette;
+          col.rgb *= vig;
+
+          // 摄影感有机微颗粒（中暗部更柔和，高光不发脏）
+          if (uGrain > 0.0005) {
+            float lum = dot(col.rgb, vec3(0.299, 0.587, 0.114));
+            float seed = floor(uTime * 24.0);
+            float n = hash12(gl_FragCoord.xy + vec2(seed * 17.3, seed * 31.7)) - 0.5;
+            float grainWeight = (1.0 - smoothstep(0.65, 1.0, lum) * 0.65) * (0.45 + smoothstep(0.0, 0.18, lum) * 0.55);
+            col.rgb += n * uGrain * grainWeight;
+          }
+
+          gl_FragColor = vec4(clamp(col.rgb, 0.0, 1.0), col.a);
+        }
+      `
+    };
+    const filmFinishPass = new ShaderPass(FilmFinishShader);
+    composer.addPass(filmFinishPass);
+
+    // 极深画廊暗绒穹顶（替代原程序化地面，彻底去 CG 感）
     const domeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
-        uTop: { value: new THREE.Color('#110c08') },
-        uMid: { value: new THREE.Color('#1e160f') },
-        uBot: { value: new THREE.Color('#090604') }
+        uTop: { value: new THREE.Color('#090705') },
+        uMid: { value: new THREE.Color('#130e09') },
+        uBot: { value: new THREE.Color('#050403') }
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `
@@ -577,6 +716,7 @@
     dome.renderOrder = -3;
     scene.add(dome);
 
+    // v2.1 展陈级物理分层着色器：介质非线性清漆高光 + 原作锁向主光场 + 焦点呼吸压暗
     const layerVert = /* glsl */ `
       varying vec2 vUv;
       varying vec3 vWorldPos;
@@ -599,8 +739,11 @@
       uniform float uAutoKeyWhite;
       uniform float uBlur;
       uniform float uNearFade;
+      uniform float uFocusDim;
+      uniform float uMediumType; // 0=oil_impasto, 1=wood_panel, 2=fresco
       uniform float uFogDensity;
       uniform vec3 uFogColor;
+      uniform vec3 uKeyLightDir;
       uniform vec3 uSpotPos;
       uniform vec3 uSpotTarget;
       uniform float uSpotIntensity;
@@ -626,7 +769,7 @@
           vec2 edgeOut = max(vec2(0.0), max(-bgUv, bgUv - 1.0));
           float outDist = length(edgeOut);
           vec3 col = texture2D(uMap, clamp(bgUv, 0.003, 0.997)).rgb;
-          col = mix(col, uFogColor * 0.84, smoothstep(0.0, 0.18, outDist));
+          col = mix(col, uFogColor * 0.80, smoothstep(0.0, 0.18, outDist));
           return vec4(col, 1.0);
         }
       }
@@ -669,33 +812,52 @@
           if (alpha < 0.004) discard;
         }
 
+        // 笔触微法线提取（油画厚涂反差更深，湿壁画更柔和）
         float sharp = 1.0 - smoothstep(0.001, 0.011, uBlur);
+        float bumpScale = uMediumType < 0.5 ? 0.68 : (uMediumType < 1.5 ? 0.48 : 0.30);
         float eps = 0.0016;
         float hL = luma(sampleLayer(vUv - vec2(eps, 0.0)).rgb);
         float hR = luma(sampleLayer(vUv + vec2(eps, 0.0)).rgb);
         float hD = luma(sampleLayer(vUv - vec2(0.0, eps)).rgb);
         float hU = luma(sampleLayer(vUv + vec2(0.0, eps)).rgb);
-        vec3 N = normalize(vec3((hL - hR) * 0.55 * sharp, (hD - hU) * 0.55 * sharp, 1.0));
+        vec3 N = normalize(vec3((hL - hR) * bumpScale * sharp, (hD - hU) * bumpScale * sharp, 1.0));
 
+        // 1. 原作锁向主光源（始终服从大师打光，不随镜头乱晃）
+        vec3 keyDir = normalize(uKeyLightDir);
+        float keyDiff = max(dot(N, keyDir), 0.0);
+        vec3 Hkey = normalize(keyDir + V);
+
+        // 介质非线性高光：油画亮部清漆微光+暗部吸光；木板温润丝缎；湿壁画纯哑光
+        float pixLum = luma(baseColor);
+        float specExp = uMediumType < 0.5 ? 54.0 : (uMediumType < 1.5 ? 28.0 : 12.0);
+        float sheenMask = uMediumType < 0.5
+          ? smoothstep(0.24, 0.84, pixLum)
+          : (uMediumType < 1.5 ? smoothstep(0.32, 0.88, pixLum) : 0.35);
+        float specStrength = uMediumType < 0.5 ? 0.17 : (uMediumType < 1.5 ? 0.085 : 0.025);
+        float keySpec = pow(max(dot(N, Hkey), 0.0), specExp) * specStrength * sheenMask * sharp;
+
+        // 2. 极克制的画廊环境漫反射与微量策展柔补光
         vec3 Lvec = uSpotPos - vWorldPos;
         float dist = length(Lvec);
         vec3 L = Lvec / max(dist, 0.001);
         vec3 spotDir = normalize(uSpotTarget - uSpotPos);
-        float cone = smoothstep(0.62, 0.94, dot(-L, spotDir));
-        float atten = 1.0 / (1.0 + 0.018 * dist * dist);
-        float diff = max(dot(N, L), 0.18);
-        vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), 42.0) * 0.12 * sharp;
+        float cone = smoothstep(0.58, 0.94, dot(-L, spotDir));
+        float atten = 1.0 / (1.0 + 0.020 * dist * dist);
+        float fillDiff = max(dot(N, L), 0.15);
 
-        vec3 keyDir = normalize(vec3(-0.30, 0.45, 0.85));
-        float baseLight = 0.50 + max(dot(N, keyDir), 0.0) * 0.36;
+        float ambTerm = uMediumType < 0.5 ? 0.52 : (uMediumType < 1.5 ? 0.56 : 0.62);
+        float keyWeight = (0.34 + 0.16 * uSpotIntensity);
+        vec3 lit = baseColor * (ambTerm + keyDiff * keyWeight)
+                 + vec3(1.0, 0.90, 0.74) * keySpec * uSpotIntensity
+                 + vec3(1.0, 0.88, 0.72) * (uSpotIntensity * 0.24) * cone * atten * (baseColor * fillDiff);
 
-        vec3 lit = baseColor * baseLight
-                 + vec3(1.0, 0.88, 0.70) * uSpotIntensity * cone * atten * (baseColor * diff * 0.58 + vec3(spec));
+        // 3. 策展焦点呼吸压暗：非焦点层柔和暗退 15%~22%，自然将视线吸入画眼
+        lit *= uFocusDim;
 
+        // 4. 纵深大气雾化
         float camDist = length(cameraPosition - vWorldPos);
         float fogFactor = 1.0 - exp(-pow(max(camDist - 2.6, 0.0) * uFogDensity, 1.55));
-        lit = mix(lit, uFogColor, clamp(fogFactor, 0.0, 0.52));
+        lit = mix(lit, uFogColor, clamp(fogFactor, 0.0, 0.48));
 
         gl_FragColor = vec4(lit, alpha);
       }
@@ -756,7 +918,7 @@
       }
     }
 
-    function startAudioLoop() {
+    function startAudioLoop(fadeInSec = 1.2) {
       if (!seamlessBuffer) return;
       ensureAudioCtx();
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -767,11 +929,26 @@
       audioSource.connect(audioGain);
       const targetVol = parseFloat(uiAudioVol.value);
       audioGain.gain.cancelScheduledValues(audioCtx.currentTime);
-      audioGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-      audioGain.gain.linearRampToValueAtTime(targetVol, audioCtx.currentTime + 1.0);
+      audioGain.gain.setValueAtTime(0.0005, audioCtx.currentTime);
+      audioGain.gain.linearRampToValueAtTime(targetVol, audioCtx.currentTime + fadeInSec);
       audioSource.start(0);
       audioEnabled = true;
       updateAudioBtn();
+    }
+
+    function rampAudioToSilence(fadeSec = 1.7) {
+      if (!audioCtx || !audioGain || !audioEnabled) return;
+      audioGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      audioGain.gain.setValueAtTime(Math.max(0.0005, audioGain.gain.value), audioCtx.currentTime);
+      audioGain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + fadeSec);
+    }
+
+    function restoreAudioVolume(fadeSec = 0.8) {
+      if (!audioCtx || !audioGain || !audioEnabled) return;
+      const targetVol = parseFloat(uiAudioVol.value);
+      audioGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      audioGain.gain.setValueAtTime(Math.max(0.0005, audioGain.gain.value), audioCtx.currentTime);
+      audioGain.gain.linearRampToValueAtTime(targetVol, audioCtx.currentTime + fadeSec);
     }
 
     function pauseAudio(fadeOut = true) {
@@ -838,9 +1015,7 @@
         else {
           audioEnabled = true;
           audioCtx.resume();
-          audioGain.gain.cancelScheduledValues(audioCtx.currentTime);
-          audioGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-          audioGain.gain.linearRampToValueAtTime(parseFloat(uiAudioVol.value), audioCtx.currentTime + 0.6);
+          restoreAudioVolume(0.6);
         }
       }
       updateAudioBtn();
@@ -854,7 +1029,7 @@
       }
     };
 
-    // ==================== 3D 话剧舞台构建器（v2.0 自动适配任意画作宽高比与纵深范围） ====================
+    // ==================== 3D 话剧舞台构建器（自动适配画作比例与纵深） ====================
     function disposeObjectTree(obj) {
       obj.traverse?.((child) => {
         if (child.geometry) child.geometry.dispose();
@@ -882,14 +1057,14 @@
       const barDepth = 0.42;
 
       const woodMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(stageCfg?.frameColor || '#1d140d'),
-        roughness: 0.72,
-        metalness: 0.08
+        color: new THREE.Color(stageCfg?.frameColor || '#140e09'),
+        roughness: 0.78,
+        metalness: 0.06
       });
       const brassMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#5a4325'),
-        roughness: 0.48,
-        metalness: 0.55
+        color: new THREE.Color('#4a371e'),
+        roughness: 0.52,
+        metalness: 0.50
       });
 
       const spanW = innerHalfW * 2 + barThick * 2;
@@ -922,8 +1097,8 @@
       });
 
       const wingMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(stageCfg?.wingColor || '#140e09'),
-        roughness: 0.92,
+        color: new THREE.Color(stageCfg?.wingColor || '#0e0a07'),
+        roughness: 0.94,
         metalness: 0.02
       });
       const wingSteps = 4;
@@ -942,7 +1117,7 @@
         });
       }
 
-      const beamOp = stageCfg?.beamOpacity ?? 0.042;
+      const beamOp = Math.min(0.048, stageCfg?.beamOpacity ?? 0.036);
       if (beamOp > 0.001) {
         const beamMat = new THREE.ShaderMaterial({
           transparent: true,
@@ -975,8 +1150,8 @@
         group.add(beam2);
       }
 
-      const stageAmb = new THREE.AmbientLight(0x3a2b1c, 0.75);
-      const stageKey = new THREE.PointLight(0xffdca8, 8.0, 16.0);
+      const stageAmb = new THREE.AmbientLight(0x2d2116, 0.68);
+      const stageKey = new THREE.PointLight(0xffdca8, 6.5, 16.0);
       stageKey.position.set(-1.5, 2.8, 5.5);
       group.add(stageAmb, stageKey);
 
@@ -993,7 +1168,6 @@
     let savedFileHandle = null;
     let layers = [];
     let theaterGroup = null;
-    let groundMesh = null;
     let dustPoints = null;
     let camCurve = null;
     let lookCurve = null;
@@ -1013,6 +1187,11 @@
     const statusText = document.getElementById('statusText');
     const dirStatus = document.getElementById('dirStatus');
     const reticle = document.getElementById('reticle');
+    const ritualOverlay = document.getElementById('ritualOverlay');
+    const ritualCard = document.getElementById('ritualCard');
+    const ritualTitle = document.getElementById('ritualTitle');
+    const ritualSub = document.getElementById('ritualSub');
+    const ritualMeta = document.getElementById('ritualMeta');
     const placard = document.getElementById('placard');
     const placardTitle = document.getElementById('placardTitle');
     const placardMeta = document.getElementById('placardMeta');
@@ -1024,9 +1203,13 @@
 
     const modeSelect = document.getElementById('modeSelect');
     const aspectSelect = document.getElementById('aspectSelect');
+    const mediumSelect = document.getElementById('mediumSelect');
     const formatSelect = document.getElementById('formatSelect');
     const uiSpeed = document.getElementById('paceSpeed');
     const uiBokeh = document.getElementById('bokehStrength');
+    const uiFocusDim = document.getElementById('focusDim');
+    const uiFilmGrain = document.getElementById('filmGrain');
+    const uiVignette = document.getElementById('vignetteLevel');
     const uiGraceBank = document.getElementById('graceBank');
     const uiSpotLevel = document.getElementById('spotLevel');
     const uiStageBox = document.getElementById('toggleStageBox');
@@ -1034,38 +1217,23 @@
     const uiEnv = document.getElementById('toggleEnv');
     const uiAutoKey = document.getElementById('autoKeyWhite');
     const uiRecordFull = document.getElementById('recordFullCycle');
+    const uiRecordRitual = document.getElementById('recordFilmRitual');
     const uiSlider = document.getElementById('progressSlider');
     const btnPlayPause = document.getElementById('btnPlayPause');
     const progressPct = document.getElementById('progressPct');
+
+    function mediumToCode(m) {
+      if (m === 'wood_panel') return 1.0;
+      if (m === 'fresco') return 2.0;
+      return 0.0; // oil_impasto
+    }
 
     function makeEmptyTex(isBg) {
       const c = document.createElement('canvas');
       c.width = 64; c.height = 64;
       const ctx = c.getContext('2d');
-      if (isBg) { ctx.fillStyle = '#1b140e'; ctx.fillRect(0, 0, 64, 64); }
+      if (isBg) { ctx.fillStyle = '#140f0a'; ctx.fillRect(0, 0, 64, 64); }
       const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function createGroundTex(hexBase) {
-      const c = document.createElement('canvas');
-      c.width = 512; c.height = 512;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = hexBase || '#1e140b';
-      ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 4200; i++) {
-        const x = Math.random() * 512, y = Math.random() * 512;
-        const w = 6 + Math.random() * 26, h = 2 + Math.random() * 5;
-        const v = Math.random();
-        ctx.fillStyle = v > 0.68 ? 'rgba(98, 69, 36, 0.14)'
-                      : v > 0.30 ? 'rgba(40, 27, 14, 0.22)'
-                                 : 'rgba(14, 10, 6, 0.26)';
-        ctx.fillRect(x, y, w, h);
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(5, 6);
       tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     }
@@ -1078,7 +1246,6 @@
       }
       layers = [];
       theaterGroup = null;
-      groundMesh = null;
       dustPoints = null;
     }
 
@@ -1128,7 +1295,6 @@
       if (oldTex) oldTex.dispose();
       layer.loaded = true;
 
-      // 若剧本未手写 aspect，自动按原图宽高比对齐图层与舞台画框，防止非正方形画作拉伸
       if (!storyConfig?.artwork?.aspect && img.naturalWidth > 0 && img.naturalHeight > 0) {
         const detected = img.naturalWidth / img.naturalHeight;
         if (Math.abs(detected - currentArtAspect) > 0.015) {
@@ -1148,11 +1314,26 @@
       });
     }
 
+    // v2.1: 支持同机位静态拉焦（对重合相邻控制点施加微偏移，防 centripetal 样条 NaN）
     function rebuildSplinesFromConfig() {
       const shots = storyConfig?.shots || [];
       if (shots.length < 2) return;
-      camCurve = new THREE.CatmullRomCurve3(shots.map(s => new THREE.Vector3(...s.cam)), false, 'centripetal', 0.5);
-      lookCurve = new THREE.CatmullRomCurve3(shots.map(s => new THREE.Vector3(...s.look)), false, 'centripetal', 0.5);
+      const camPts = [];
+      const lookPts = [];
+      shots.forEach((s, idx) => {
+        const cp = new THREE.Vector3(...s.cam);
+        const lp = new THREE.Vector3(...s.look);
+        if (idx > 0 && cp.distanceToSquared(camPts[idx - 1]) < 1e-6) {
+          cp.z += 0.0008;
+        }
+        if (idx > 0 && lp.distanceToSquared(lookPts[idx - 1]) < 1e-6) {
+          lp.z += 0.0008;
+        }
+        camPts.push(cp);
+        lookPts.push(lp);
+      });
+      camCurve = new THREE.CatmullRomCurve3(camPts, false, 'centripetal', 0.5);
+      lookCurve = new THREE.CatmullRomCurve3(lookPts, false, 'centripetal', 0.5);
       refreshShotDropdown();
     }
 
@@ -1165,26 +1346,52 @@
       const env = cfg.environment || {};
       currentArtAspect = art.aspect || 1.0;
 
+      // 自动匹配介质预设（未显式指定时，达芬奇木板画默认为 wood_panel，其余群像油画默认为 oil_impasto）
+      const defaultMedium = art.medium || (art.id === 'adoration_of_the_magi' ? 'wood_panel' : 'oil_impasto');
+      mediumSelect.value = defaultMedium;
+      const medCode = mediumToCode(defaultMedium);
+
       document.title = `《${art.title}》视觉化阅读`;
       placardTitle.textContent = `${art.title}${art.subtitle ? ' · ' + art.subtitle : ''}`;
       placardMeta.textContent = `${art.artist || ''}${art.year ? ' (' + art.year + ')' : ''}`;
+      ritualTitle.textContent = art.title || '';
+      ritualSub.textContent = art.subtitle || '';
+      ritualMeta.textContent = `${art.artist || ''}${art.year ? ' · ' + art.year : ''}`;
       placardCacheDirty = true;
 
-      scene.background = new THREE.Color(env.backgroundColor || '#0c0907');
+      scene.background = new THREE.Color(env.backgroundColor || '#070504');
       renderer.toneMappingExposure = art.exposure ?? 1.06;
-      domeMat.uniforms.uTop.value.set(env.domeTop || '#110c08');
-      domeMat.uniforms.uMid.value.set(env.domeMid || '#1e160f');
-      domeMat.uniforms.uBot.value.set(env.domeBottom || '#090604');
+      domeMat.uniforms.uTop.value.set(env.domeTop || '#090705');
+      domeMat.uniforms.uMid.value.set(env.domeMid || '#130e09');
+      domeMat.uniforms.uBot.value.set(env.domeBottom || '#050403');
 
-      bloomPass.strength = env.bloomStrength ?? 0.14;
-      bloomPass.radius = env.bloomRadius ?? 0.70;
-      bloomPass.threshold = env.bloomThreshold ?? 0.86;
+      bloomPass.strength = env.bloomStrength ?? 0.12;
+      bloomPass.radius = env.bloomRadius ?? 0.72;
+      bloomPass.threshold = env.bloomThreshold ?? 0.88;
       uiAutoKey.checked = !!art.autoKeyWhite;
+
+      if (env.focusDim != null) {
+        uiFocusDim.value = env.focusDim;
+        document.getElementById('valFocusDim').textContent = Math.round(env.focusDim * 100) + '%';
+      }
+      if (env.filmGrain != null) {
+        uiFilmGrain.value = env.filmGrain;
+        filmFinishPass.uniforms.uGrain.value = env.filmGrain;
+        document.getElementById('valGrain').textContent = (env.filmGrain * 100).toFixed(1) + '%';
+      }
+      if (env.vignette != null) {
+        uiVignette.value = env.vignette;
+        filmFinishPass.uniforms.uVignette.value = env.vignette;
+        document.getElementById('valVignette').textContent = Math.round(env.vignette * 100) + '%';
+      }
+
+      const keyLightArr = env.keyLightDir || [-0.55, 0.68, 0.72];
+      const keyLightVec = new THREE.Vector3(...keyLightArr).normalize();
 
       const camRefZ = art.camRefZ ?? 7.20;
       const refH = art.refHeight ?? 4.0;
-      const fogColor = new THREE.Color(env.fogColor || '#20170f');
-      const fogDensity = env.fogDensity ?? 0.021;
+      const fogColor = new THREE.Color(env.fogColor || '#18110b');
+      const fogDensity = env.fogDensity ?? 0.020;
       const spotVal = parseFloat(uiSpotLevel.value);
 
       const layerDefs = cfg.layers || [];
@@ -1202,8 +1409,11 @@
             uAutoKeyWhite: { value: uiAutoKey.checked ? 1.0 : 0.0 },
             uBlur: { value: 0.0 },
             uNearFade: { value: 1.0 },
+            uFocusDim: { value: 1.0 },
+            uMediumType: { value: medCode },
             uFogDensity: { value: fogDensity },
             uFogColor: { value: fogColor.clone() },
+            uKeyLightDir: { value: keyLightVec.clone() },
             uSpotPos: { value: new THREE.Vector3(-1.2, 2.2, 5.2) },
             uSpotTarget: { value: new THREE.Vector3(0, 0, 0) },
             uSpotIntensity: { value: spotVal }
@@ -1241,32 +1451,9 @@
         worldGroup.add(theaterGroup);
       }
 
-      if (!env.ground || env.ground.enabled !== false) {
-        const gGeo = new THREE.PlaneGeometry(22, 22, 48, 48);
-        gGeo.rotateX(-Math.PI / 2);
-        const gp = gGeo.attributes.position;
-        for (let i = 0; i < gp.count; i++) {
-          const gx = gp.getX(i), gz = gp.getZ(i);
-          const slope = gz > -0.5
-            ? -1.78 + (gz + 0.5) * 0.14
-            : -1.78 + Math.min(1.40, Math.pow((-0.5 - gz) * 0.16, 1.42));
-          gp.setY(i, slope + Math.sin(gx * 0.8) * Math.cos(gz * 0.65) * 0.08);
-        }
-        gGeo.computeVertexNormals();
-        groundMesh = new THREE.Mesh(gGeo, new THREE.MeshBasicMaterial({
-          map: createGroundTex(env.ground?.baseColor),
-          transparent: true,
-          opacity: env.ground?.opacity ?? 0.72,
-          depthWrite: false
-        }));
-        groundMesh.position.set(0, 0, env.ground?.zOffset ?? -2.5);
-        groundMesh.renderOrder = 0;
-        groundMesh.visible = uiEnv.checked;
-        worldGroup.add(groundMesh);
-      }
-
+      // v2.1: 已彻底移除低质感程序化地面，仅保留空间悬浮画廊微尘
       if (!env.dust || env.dust.enabled !== false) {
-        const count = env.dust?.count ?? 280;
+        const count = env.dust?.count ?? 220;
         const pos = new Float32Array(count * 3);
         for (let i = 0; i < count; i++) {
           pos[i * 3 + 0] = (Math.random() - 0.5) * 10.5;
@@ -1277,9 +1464,9 @@
         dGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         dustPoints = new THREE.Points(dGeo, new THREE.PointsMaterial({
           color: new THREE.Color(env.dust?.color || '#f4d59c'),
-          size: env.dust?.size ?? 0.032,
+          size: env.dust?.size ?? 0.028,
           transparent: true,
-          opacity: env.dust?.opacity ?? 0.36,
+          opacity: env.dust?.opacity ?? 0.28,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         }));
@@ -1725,8 +1912,25 @@
       }
     };
 
+    mediumSelect.onchange = () => {
+      const code = mediumToCode(mediumSelect.value);
+      layers.forEach(L => L.mat.uniforms.uMediumType.value = code);
+      if (storyConfig?.artwork) storyConfig.artwork.medium = mediumSelect.value;
+    };
+
     uiSpeed.oninput = () => document.getElementById('valSpeed').textContent = parseFloat(uiSpeed.value).toFixed(2) + 'x';
     uiBokeh.oninput = () => document.getElementById('valBokeh').textContent = parseFloat(uiBokeh.value).toFixed(4);
+    uiFocusDim.oninput = () => document.getElementById('valFocusDim').textContent = Math.round(parseFloat(uiFocusDim.value) * 100) + '%';
+    uiFilmGrain.oninput = () => {
+      const v = parseFloat(uiFilmGrain.value);
+      document.getElementById('valGrain').textContent = (v * 100).toFixed(1) + '%';
+      filmFinishPass.uniforms.uGrain.value = v;
+    };
+    uiVignette.oninput = () => {
+      const v = parseFloat(uiVignette.value);
+      document.getElementById('valVignette').textContent = Math.round(v * 100) + '%';
+      filmFinishPass.uniforms.uVignette.value = v;
+    };
     uiGraceBank.oninput = () => document.getElementById('valGraceBank').textContent = parseFloat(uiGraceBank.value).toFixed(2);
     uiSpotLevel.oninput = () => {
       const v = parseFloat(uiSpotLevel.value);
@@ -1739,7 +1943,6 @@
       placard.classList.toggle('hidden', !uiCaptions.checked);
     };
     uiEnv.onchange = () => {
-      if (groundMesh) groundMesh.visible = uiEnv.checked;
       if (dustPoints) dustPoints.visible = uiEnv.checked;
     };
     uiAutoKey.onchange = () => {
@@ -1749,7 +1952,7 @@
     formatSelect.onchange = () => {
       if (!isRecording) {
         const ext = formatSelect.value === 'mp4' ? 'MP4' : 'WebM';
-        btnRecord.textContent = `录制 1080p 音画字幕成片（${ext}）`;
+        btnRecord.textContent = `录制 1080p 展陈音画成片（${ext}）`;
       }
     };
 
@@ -1852,7 +2055,7 @@
     window.addEventListener('resize', resize);
     resize();
 
-    // ==================== 离屏合成与静态文字缓存（v2.0 视口内微透明挂载 + 30fps 稳定推流，修复 iframe 静帧） ====================
+    // ==================== 离屏合成、画册金线排版与片头片尾仪式录制 ====================
     const recordCanvas = document.createElement('canvas');
     recordCanvas.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:1;';
     document.body.appendChild(recordCanvas);
@@ -1863,11 +2066,18 @@
     const captionCanvas = document.createElement('canvas');
     const captionCtx = captionCanvas.getContext('2d');
 
+    const INTRO_DUR = 2.2;
+    const OUTRO_HOLD = 0.8;
+    const OUTRO_DUR = 2.6;
+
     let recorder = null;
     let chunks = [];
     let isRecording = false;
     let autoStopAtCycleEnd = false;
-    let endHoldTimer = 0;
+    let useFilmRitual = true;
+    let recordPhase = 'idle'; // 'idle' | 'intro' | 'main' | 'outro'
+    let ritualTimer = 0;
+    let outroAudioFaded = false;
     let activeRecExt = 'mp4';
     const btnRecord = document.getElementById('btnRecord');
 
@@ -1891,14 +2101,26 @@
       return lines;
     }
 
-    function drawCleanShadowText(ctx, text, x, y, letterSpacing, scale) {
+    function measureSpacedText(ctx, text, letterSpacing) {
+      if (!text) return 0;
+      if (!letterSpacing) return ctx.measureText(text).width;
+      let w = 0;
+      const chars = Array.from(text);
+      chars.forEach((ch, idx) => {
+        w += ctx.measureText(ch).width + (idx < chars.length - 1 ? letterSpacing : 0);
+      });
+      return w;
+    }
+
+    function drawCleanShadowText(ctx, text, x, y, letterSpacing, scale, centered = false) {
       if (!text) return;
+      const startX = centered ? x - measureSpacedText(ctx, text, letterSpacing) * 0.5 : x;
       const drawPass = () => {
         if (!letterSpacing) {
-          ctx.fillText(text, x, y);
+          ctx.fillText(text, startX, y);
           return;
         }
-        let curX = x;
+        let curX = startX;
         for (const ch of text) {
           ctx.fillText(ch, curX, y);
           curX += ctx.measureText(ch).width + letterSpacing;
@@ -1939,23 +2161,24 @@
       placardCtx.clearRect(0, 0, recW, recH);
 
       const scale = recH / 720;
-      const padX = Math.round(32 * scale);
-      const padTop = Math.round(26 * scale);
+      const padX = Math.round(34 * scale);
+      const padTop = Math.round(28 * scale);
       placardCtx.textBaseline = 'top';
 
       const pTitle = placardTitle.textContent || '';
       const pMeta = placardMeta.textContent || '';
 
-      placardCtx.font = `500 ${15 * scale}px ${SANS_FONT_STACK}`;
-      placardCtx.fillStyle = 'rgba(246, 239, 226, 0.92)';
-      drawCleanShadowText(placardCtx, pTitle, padX, padTop, 1.3 * scale, scale);
+      placardCtx.font = `500 ${14.5 * scale}px ${SANS_FONT_STACK}`;
+      placardCtx.fillStyle = 'rgba(246, 239, 226, 0.90)';
+      drawCleanShadowText(placardCtx, pTitle, padX, padTop, 1.5 * scale, scale);
 
       placardCtx.font = `400 ${11 * scale}px ${SANS_FONT_STACK}`;
-      placardCtx.fillStyle = 'rgba(216, 178, 114, 0.86)';
-      drawCleanShadowText(placardCtx, pMeta, padX, padTop + 22 * scale, 0.8 * scale, scale);
+      placardCtx.fillStyle = 'rgba(216, 178, 114, 0.84)';
+      drawCleanShadowText(placardCtx, pMeta, padX, padTop + 22 * scale, 1.0 * scale, scale);
       placardCacheDirty = false;
     }
 
+    // 美术馆画册图注级字幕缓存：左侧 1.5px 暖金垂线锚点 + 20~24 字窄栏排版
     function rebuildCaptionCache(recW, recH) {
       captionCanvas.width = recW;
       captionCanvas.height = recH;
@@ -1967,40 +2190,108 @@
       }
 
       const scale = recH / 720;
-      const padX = Math.round(32 * scale);
-      const padBottom = Math.round(Math.max(34 * scale, recH * 0.062));
-      const maxTextW = Math.min(480 * scale, recW * 0.56);
+      const padX = Math.round(34 * scale);
+      const padBottom = Math.round(Math.max(38 * scale, recH * 0.068));
+      const barW = Math.max(1.5, 1.6 * scale);
+      const textX = padX + Math.round(15 * scale);
+      const maxTextW = Math.min(340 * scale, recW * 0.42);
 
-      const actFontSize = 11 * scale;
-      const titleFontSize = 21 * scale;
-      const descFontSize = 13.5 * scale;
-      const descLineH = descFontSize * 1.72;
+      const actFontSize = 10.5 * scale;
+      const titleFontSize = 20 * scale;
+      const descFontSize = 13 * scale;
+      const descLineH = descFontSize * 1.78;
 
       captionCtx.textBaseline = 'top';
       captionCtx.font = `400 ${descFontSize}px ${SANS_FONT_STACK}`;
       const descLines = wrapMixedText(captionCtx, burnedChapter.desc, maxTextW);
 
       const totalDescH = descLines.length * descLineH;
-      const titleBlockH = titleFontSize * 1.32 + 6 * scale;
-      const actBlockH = actFontSize * 1.45 + 5 * scale;
+      const titleBlockH = titleFontSize * 1.32 + 7 * scale;
+      const actBlockH = actFontSize * 1.45 + 6 * scale;
       const blockTop = recH - padBottom - totalDescH - titleBlockH - actBlockH;
+      const blockBottom = recH - padBottom - 2 * scale;
+
+      // 极细暖金结构垂线锚点
+      captionCtx.save();
+      captionCtx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+      captionCtx.shadowBlur = 8 * scale;
+      captionCtx.fillStyle = 'rgba(218, 179, 114, 0.78)';
+      captionCtx.fillRect(padX, blockTop + 2 * scale, barW, Math.max(20, blockBottom - blockTop - 4 * scale));
+      captionCtx.restore();
 
       captionCtx.font = `600 ${actFontSize}px ${SANS_FONT_STACK}`;
       captionCtx.fillStyle = '#dfb977';
-      drawCleanShadowText(captionCtx, (burnedChapter.act || '').toUpperCase(), padX, blockTop, 1.9 * scale, scale);
+      drawCleanShadowText(captionCtx, (burnedChapter.act || '').toUpperCase(), textX, blockTop, 2.2 * scale, scale);
 
       captionCtx.font = `600 ${titleFontSize}px ${SANS_FONT_STACK}`;
       captionCtx.fillStyle = '#f7f1e6';
-      drawCleanShadowText(captionCtx, burnedChapter.title || '', padX, blockTop + actBlockH, 0.8 * scale, scale);
+      drawCleanShadowText(captionCtx, burnedChapter.title || '', textX, blockTop + actBlockH, 0.9 * scale, scale);
 
       captionCtx.font = `400 ${descFontSize}px ${SANS_FONT_STACK}`;
       captionCtx.fillStyle = 'rgba(240, 232, 218, 0.92)';
       const descStartY = blockTop + actBlockH + titleBlockH;
       descLines.forEach((ln, idx) => {
-        drawCleanShadowText(captionCtx, ln, padX, descStartY + idx * descLineH, 0, scale);
+        drawCleanShadowText(captionCtx, ln, textX, descStartY + idx * descLineH, 0, scale);
       });
 
       captionCacheDirty = false;
+    }
+
+    function drawIntroTitleCardOnCanvas(ctx, recW, recH, veilAlpha, cardAlpha) {
+      if (veilAlpha > 0.005) {
+        ctx.save();
+        ctx.fillStyle = `rgba(6, 5, 4, ${veilAlpha.toFixed(4)})`;
+        ctx.fillRect(0, 0, recW, recH);
+        ctx.restore();
+      }
+      if (cardAlpha > 0.005 && storyConfig?.artwork) {
+        const art = storyConfig.artwork;
+        const scale = recH / 720;
+        const cx = recW * 0.5;
+        const cy = recH * 0.5;
+
+        ctx.save();
+        ctx.globalAlpha = cardAlpha;
+        ctx.textBaseline = 'top';
+
+        const titleText = art.title || '';
+        const subText = art.subtitle || '';
+        const metaText = `${art.artist || ''}${art.year ? ' · ' + art.year : ''}`;
+
+        ctx.font = `500 ${32 * scale}px ${SANS_FONT_STACK}`;
+        ctx.fillStyle = '#f7f1e6';
+        drawCleanShadowText(ctx, titleText, cx, cy - 58 * scale, 5.0 * scale, scale, true);
+
+        if (subText) {
+          ctx.font = `400 ${13.5 * scale}px ${SANS_FONT_STACK}`;
+          ctx.fillStyle = 'rgba(235, 224, 206, 0.74)';
+          drawCleanShadowText(ctx, subText, cx, cy - 12 * scale, 2.2 * scale, scale, true);
+        }
+
+        // 居中极细暖金分隔线
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(216, 178, 114, 0.72)';
+        const ruleW = 42 * scale;
+        ctx.fillRect(cx - ruleW * 0.5, cy + 16 * scale, ruleW, Math.max(1, 1.2 * scale));
+
+        if (metaText) {
+          ctx.font = `400 ${12 * scale}px ${SANS_FONT_STACK}`;
+          ctx.fillStyle = 'rgba(216, 178, 114, 0.88)';
+          drawCleanShadowText(ctx, metaText, cx, cy + 30 * scale, 1.8 * scale, scale, true);
+        }
+        ctx.restore();
+      }
+    }
+
+    function updateRitualVisuals(veilAlpha, cardAlpha) {
+      if (veilAlpha > 0.005 || cardAlpha > 0.005) {
+        ritualOverlay.style.display = 'flex';
+        ritualOverlay.style.background = `rgba(6, 5, 4, ${veilAlpha.toFixed(4)})`;
+        ritualCard.style.opacity = cardAlpha.toFixed(4);
+      } else {
+        ritualOverlay.style.display = 'none';
+        ritualCard.style.opacity = '0';
+      }
     }
 
     function compositeRecordFrame() {
@@ -2016,19 +2307,45 @@
       recCtx.globalAlpha = 1.0;
       recCtx.drawImage(src, 0, 0, recW, recH);
 
-      if (uiCaptions.checked && storyConfig) {
+      // 计算片头片尾仪式透明度
+      let veilAlpha = 0;
+      let cardAlpha = 0;
+      let hudFadeMultiplier = 1.0;
+
+      if (recordPhase === 'intro') {
+        veilAlpha = ritualTimer < 1.1 ? 1.0 : (1.0 - smoothstep(1.1, INTRO_DUR, ritualTimer));
+        cardAlpha = smoothstep(0.15, 0.65, ritualTimer) * (1.0 - smoothstep(1.30, 1.85, ritualTimer));
+        hudFadeMultiplier = smoothstep(1.55, INTRO_DUR, ritualTimer);
+      } else if (recordPhase === 'outro') {
+        veilAlpha = ritualTimer < OUTRO_HOLD ? 0.0 : smoothstep(OUTRO_HOLD, OUTRO_DUR - 0.1, ritualTimer);
+        hudFadeMultiplier = 1.0 - veilAlpha;
+      }
+
+      updateRitualVisuals(veilAlpha, cardAlpha);
+
+      // 叠加策展铭牌与画册金线字幕（带 6px 呼吸上浮）
+      if (uiCaptions.checked && storyConfig && hudFadeMultiplier > 0.01) {
         if (placardCacheDirty || placardCanvas.width !== recW || placardCanvas.height !== recH) {
           rebuildPlacardCache(recW, recH);
         }
         if (captionCacheDirty || captionCanvas.width !== recW || captionCanvas.height !== recH) {
           rebuildCaptionCache(recW, recH);
         }
+        recCtx.globalAlpha = hudFadeMultiplier;
         recCtx.drawImage(placardCanvas, 0, 0);
-        if (captionFadeAlpha > 0.01) {
-          recCtx.globalAlpha = captionFadeAlpha;
-          recCtx.drawImage(captionCanvas, 0, 0);
-          recCtx.globalAlpha = 1.0;
+
+        const capAlpha = captionFadeAlpha * hudFadeMultiplier;
+        if (capAlpha > 0.01) {
+          const floatOffset = (1.0 - captionFadeAlpha) * 6.0 * (recH / 720);
+          recCtx.globalAlpha = capAlpha;
+          recCtx.drawImage(captionCanvas, 0, floatOffset);
         }
+        recCtx.globalAlpha = 1.0;
+      }
+
+      // 叠入黑场淡入/片名卡/片尾渐黑
+      if (veilAlpha > 0.005 || cardAlpha > 0.005) {
+        drawIntroTitleCardOnCanvas(recCtx, recW, recH, veilAlpha, cardAlpha);
       }
     }
 
@@ -2072,10 +2389,14 @@
       if (recorder && recorder.state === 'recording') {
         isRecording = false;
         autoStopAtCycleEnd = false;
-        endHoldTimer = 0;
+        recordPhase = 'idle';
+        ritualTimer = 0;
+        outroAudioFaded = false;
+        updateRitualVisuals(0, 0);
         recorder.stop();
+        if (audioEnabled) restoreAudioVolume(0.8);
         const extLabel = formatSelect.value === 'mp4' ? 'MP4' : 'WebM';
-        btnRecord.textContent = `录制 1080p 音画字幕成片（${extLabel}）`;
+        btnRecord.textContent = `录制 1080p 展陈音画成片（${extLabel}）`;
         btnRecord.classList.remove('recording');
       }
     }
@@ -2089,7 +2410,10 @@
       if (modeSelect.value === 'director') exitDirectorMode(true);
 
       autoStopAtCycleEnd = uiRecordFull.checked;
-      endHoldTimer = 0;
+      useFilmRitual = uiRecordRitual.checked;
+      ritualTimer = 0;
+      outroAudioFaded = false;
+
       if (autoStopAtCycleEnd && storyConfig?.shots?.length) {
         modeSelect.value = 'narrative';
         isPlaying = true;
@@ -2107,13 +2431,17 @@
         smoothFov = s0.fov;
         smoothRoll = 0;
         updateChapterUI(0.0, true);
-        if (seamlessBuffer && !audioEnabled) startAudioLoop();
+        if (seamlessBuffer) {
+          startAudioLoop(useFilmRitual ? 1.8 : 0.9);
+        }
+        recordPhase = useFilmRitual ? 'intro' : 'main';
+      } else {
+        recordPhase = 'main';
       }
 
       composer.render();
       compositeRecordFrame();
 
-      // v2.0: 稳定 30fps 持续采样流，配合视口内微透明挂载，彻底解决 Chrome 嵌套 iframe 1 秒静帧问题
       const videoStream = recordCanvas.captureStream(30);
       const tracks = [...videoStream.getVideoTracks()];
       const hasAudio = !!(audioEnabled && audioDestNode);
@@ -2147,13 +2475,13 @@
         const blob = new Blob(chunks, { type: blobType });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `${storyConfig?.artwork?.id || 'visual_reading'}_cinema.${activeRecExt}`;
+        a.download = `${storyConfig?.artwork?.id || 'visual_reading'}_exhibition.${activeRecExt}`;
         a.click();
       };
 
       recorder.start(1000);
       isRecording = true;
-      btnRecord.textContent = `录制中 0% · 点击提前保存`;
+      btnRecord.textContent = recordPhase === 'intro' ? '录制片头中 · 点击提前保存' : '录制中 0% · 点击提前保存';
       btnRecord.classList.add('recording');
     };
 
@@ -2182,6 +2510,7 @@
           capTitle.textContent = nextData.title;
           capDesc.textContent = nextData.desc;
           captionBox.style.opacity = '1';
+          captionBox.style.transform = 'translateY(0px)';
         } else {
           pendingChapter = nextData;
         }
@@ -2190,7 +2519,7 @@
 
     function stepCaptionTransition(dt) {
       if (pendingChapter) {
-        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 4.2);
+        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 3.8);
         if (captionFadeAlpha <= 0.01) {
           burnedChapter = pendingChapter;
           pendingChapter = null;
@@ -2200,10 +2529,12 @@
           capDesc.textContent = burnedChapter.desc;
         }
       } else if (captionFadeAlpha < 1.0) {
-        captionFadeAlpha = Math.min(1.0, captionFadeAlpha + dt * 2.4);
+        captionFadeAlpha = Math.min(1.0, captionFadeAlpha + dt * 2.2);
       }
       if (uiCaptions.checked) {
+        const liftY = (1.0 - captionFadeAlpha) * 6.0;
         captionBox.style.opacity = captionFadeAlpha.toFixed(3);
+        captionBox.style.transform = `translateY(${liftY.toFixed(2)}px)`;
       }
     }
 
@@ -2235,6 +2566,7 @@
 
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
+      filmFinishPass.uniforms.uTime.value = elapsed;
 
       mouse.x += (mouse.tx - mouse.x) * 0.04;
       mouse.y += (mouse.ty - mouse.y) * 0.04;
@@ -2278,7 +2610,23 @@
       } else {
         const sampleNow = sampleNarrative(progress);
 
-        if (modeSelect.value === 'narrative') {
+        if (isRecording && recordPhase === 'intro') {
+          ritualTimer += dt;
+          progress = 0.0;
+          targetProgress = 0.0;
+          if (ritualTimer >= INTRO_DUR) {
+            recordPhase = 'main';
+            ritualTimer = 0;
+          }
+        } else if (isRecording && recordPhase === 'outro') {
+          ritualTimer += dt;
+          progress = 1.0;
+          targetProgress = 1.0;
+          if (!outroAudioFaded && ritualTimer >= OUTRO_HOLD) {
+            outroAudioFaded = true;
+            rampAudioToSilence(OUTRO_DUR - OUTRO_HOLD - 0.1);
+          }
+        } else if (modeSelect.value === 'narrative') {
           if (isPlaying) {
             const basePace = storyConfig.artwork.defaultPace ?? 0.030;
             const pace = parseFloat(uiSpeed.value) * basePace;
@@ -2286,7 +2634,12 @@
             if (isRecording && autoStopAtCycleEnd && nextP >= 1.0) {
               progress = 1.0;
               targetProgress = 1.0;
-              endHoldTimer += dt;
+              if (useFilmRitual) {
+                recordPhase = 'outro';
+                ritualTimer = 0;
+              } else {
+                ritualTimer += dt;
+              }
             } else {
               progress = nextP % 1.0;
               targetProgress = progress;
@@ -2318,7 +2671,8 @@
         smoothLightTarget.lerp(st.look, 1.0 - Math.exp(-dt * 4.5));
 
         const graceBank = parseFloat(uiGraceBank.value);
-        const targetRoll = THREE.MathUtils.clamp(-st.tangent.x * 0.10 * graceBank, -0.085, 0.085) * edgeCalm;
+        const tanX = Number.isFinite(st.tangent.x) ? st.tangent.x : 0;
+        const targetRoll = THREE.MathUtils.clamp(-tanX * 0.10 * graceBank, -0.085, 0.085) * edgeCalm;
         smoothRoll += (targetRoll - smoothRoll) * (1.0 - Math.exp(-dt * 4.2));
 
         camera.position.copy(smoothCam);
@@ -2337,6 +2691,7 @@
       }
 
       const maxBokeh = parseFloat(uiBokeh.value);
+      const focusDimMax = parseFloat(uiFocusDim.value);
       const dofActive = modeSelect.value === 'director'
         ? 1.0
         : smoothstep(0.025, 0.085, progress) * (1.0 - smoothstep(0.968, 0.985, progress));
@@ -2354,6 +2709,10 @@
         const focusErr = Math.abs(L.mesh.position.z - smoothFocusZ);
         const blur = Math.min(maxBokeh, (focusErr / 3.4) * maxBokeh) * dofActive;
         L.mat.uniforms.uBlur.value = blur;
+
+        // 策展焦点呼吸压暗：非焦点层在特写幕平滑退暗 15%~22%
+        const dimAmt = Math.min(1.0, focusErr / 3.2) * focusDimMax * dofActive;
+        L.mat.uniforms.uFocusDim.value = 1.0 - dimAmt;
       });
 
       if (dustPoints) {
@@ -2372,9 +2731,18 @@
       if (isRecording) {
         compositeRecordFrame();
         if (autoStopAtCycleEnd) {
-          btnRecord.textContent = `录制中 ${pct}% · 点击提前保存`;
-          if (progress >= 1.0 && endHoldTimer >= 0.8) {
-            stopRecordingNow();
+          if (recordPhase === 'intro') {
+            btnRecord.textContent = '片头淡入中 · 点击提前保存';
+          } else if (recordPhase === 'outro') {
+            btnRecord.textContent = '片尾渐弱收尾中…';
+            if (ritualTimer >= OUTRO_DUR) {
+              stopRecordingNow();
+            }
+          } else {
+            btnRecord.textContent = `录制中 ${pct}% · 点击提前保存`;
+            if (!useFilmRitual && progress >= 1.0 && ritualTimer >= 0.8) {
+              stopRecordingNow();
+            }
           }
         }
       }

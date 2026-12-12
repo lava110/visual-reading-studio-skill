@@ -5,7 +5,8 @@
     "subtitle": "Artwork Original Title",
     "artist": "Artist Name",
     "year": "1642",
-    "archetype": "forward_surge | center_pyramid | horizontal_confrontation | multi_light_theater",
+    "medium": "oil_impasto",
+    "archetype": "forward_surge",
     "aspect": 1.2,
     "assetBase": "./new_group_painting_assets/",
     "camRefZ": 7.2,
@@ -21,33 +22,35 @@
     "crossfadeSec": 2.5
   },
   "environment": {
-    "backgroundColor": "#0c0907",
-    "domeTop": "#110c08",
-    "domeMid": "#1e160f",
-    "domeBottom": "#090604",
-    "fogColor": "#20170f",
-    "fogDensity": 0.021,
-    "bloomStrength": 0.14,
-    "bloomRadius": 0.7,
-    "bloomThreshold": 0.86,
+    "backgroundColor": "#070504",
+    "domeTop": "#090705",
+    "domeMid": "#130e09",
+    "domeBottom": "#050403",
+    "fogColor": "#18110b",
+    "fogDensity": 0.02,
+    "keyLightDir": [
+      -0.62,
+      0.72,
+      0.65
+    ],
+    "focusDim": 0.18,
+    "filmGrain": 0.022,
+    "vignette": 0.32,
+    "bloomStrength": 0.12,
+    "bloomRadius": 0.72,
+    "bloomThreshold": 0.88,
     "theaterStage": {
       "enabled": true,
-      "frameColor": "#1d140d",
-      "wingColor": "#140e09",
-      "beamOpacity": 0.042
-    },
-    "ground": {
-      "enabled": true,
-      "baseColor": "#1e140b",
-      "opacity": 0.72,
-      "zOffset": -2.5
+      "frameColor": "#140e09",
+      "wingColor": "#0e0a07",
+      "beamOpacity": 0.036
     },
     "dust": {
       "enabled": true,
-      "count": 280,
+      "count": 220,
       "color": "#f4d59c",
-      "size": 0.032,
-      "opacity": 0.36
+      "size": 0.028,
+      "opacity": 0.28
     }
   },
   "layers": [
@@ -125,8 +128,8 @@
       "tStart": 0.0,
       "tJump": 0.0,
       "act": "ACT 01 / 04",
-      "title": "序幕 · 全景建立",
-      "desc": "以1:1原始画幅建立群像构图与光影秩序。"
+      "title": "序幕 · 光影秩序",
+      "desc": "以原始画幅建立群像构图，在克制的暗调空间里读懂画作主光向。"
     },
     {
       "id": 2,
@@ -134,17 +137,17 @@
       "tStart": 0.25,
       "tJump": 0.35,
       "act": "ACT 02 / 04",
-      "title": "视觉核心 · 主角凝视",
-      "desc": "顺构图轴线推进至核心人物，细赏动作与笔触。"
+      "title": "核心凝视 · 静态拉焦",
+      "desc": "机位暂驻，焦点由前景人物缓推至中景画眼，细赏油画厚涂与清漆微光。"
     },
     {
       "id": 3,
-      "short": "03 群像",
+      "short": "03 仪仗",
       "tStart": 0.6,
       "tJump": 0.7,
       "act": "ACT 03 / 04",
-      "title": "空间层次 · 光点与仪仗",
-      "desc": "焦点穿透至中后景人物团块与手持道具阵型。"
+      "title": "纵深层叠 · 光点与仪仗",
+      "desc": "非焦点层自然退暗，视线穿透至后排人墙与手持长矛军旗的秩序阵型。"
     },
     {
       "id": 4,
@@ -153,7 +156,7 @@
       "tJump": 0.985,
       "act": "ACT 04 / 04",
       "title": "平视定格 · 重归画作",
-      "desc": "镜头退回画框之外，恢复水平正视定格。"
+      "desc": "镜头退出画框之外恢复水平正视，在余韵中重新归于传世真迹本身。"
     }
   ],
   "shots": [
@@ -174,7 +177,7 @@
       "speed": 0.42
     },
     {
-      "t": 0.35,
+      "t": 0.32,
       "cam": [
         0.0,
         0.0,
@@ -190,10 +193,26 @@
       "speed": 0.3
     },
     {
+      "t": 0.44,
+      "cam": [
+        0.0,
+        0.0,
+        3.1
+      ],
+      "look": [
+        0.0,
+        0.0,
+        -0.45
+      ],
+      "focusZ": -0.45,
+      "fov": 27.0,
+      "speed": 0.26
+    },
+    {
       "t": 0.7,
       "cam": [
         0.35,
-        0.25,
+        0.22,
         1.8
       ],
       "look": [
