@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>视觉化阅读 · 通用 3D 叙事观展引擎</title>
+  <title>视觉化阅读 · 通用 3D 叙事观展引擎 v2.0</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -374,7 +374,7 @@
 
     <div id="placard">
       <div id="placardTitle" class="placard-title">加载中…</div>
-      <div id="placardMeta" class="placard-meta">Visual Reading Engine</div>
+      <div id="placardMeta" class="placard-meta">Visual Reading Engine v2.0</div>
     </div>
 
     <div id="captionBox">
@@ -434,7 +434,7 @@
   </div>
 
   <div id="panel" class="side-panel collapsed">
-    <h3>视觉化阅读 · 引擎控制台</h3>
+    <h3>视觉化阅读 · 引擎控制台 v2.0</h3>
     <div id="statusText" class="status">正在读取剧本配置…</div>
 
     <button id="btnPickFiles" class="panel-btn dashed">选择文件（JSON / 图层 / 配乐 多选）</button>
@@ -854,15 +854,30 @@
       }
     };
 
-    // ==================== 3D 话剧舞台构建器 ====================
-    function buildTheaterStage(cfg, stageCfg) {
+    // ==================== 3D 话剧舞台构建器（v2.0 自动适配任意画作宽高比与纵深范围） ====================
+    function disposeObjectTree(obj) {
+      obj.traverse?.((child) => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (child.material.uniforms?.uMap?.value) child.material.uniforms.uMap.value.dispose();
+          if (child.material.map) child.material.map.dispose();
+          child.material.dispose();
+        }
+      });
+    }
+
+    function buildTheaterStage(cfg, stageCfg, artAspect = 1.0) {
       const group = new THREE.Group();
       const camRefZ = cfg.artwork.camRefZ ?? 7.20;
       const refH = cfg.artwork.refHeight ?? 4.0;
+      const zVals = (cfg.layers || []).map(l => l.z);
+      const maxLayerZ = zVals.length ? Math.max(...zVals) : 3.45;
+      const minLayerZ = zVals.length ? Math.min(...zVals) : -9.30;
 
-      const frameZ = 3.60;
-      const sFrame = (camRefZ - frameZ) / camRefZ;
-      const innerHalf = (refH * sFrame) * 0.515;
+      const frameZ = Math.min(camRefZ - 1.4, maxLayerZ + 0.15);
+      const sFrame = Math.max(0.2, (camRefZ - frameZ) / camRefZ);
+      const innerHalfW = (refH * artAspect * sFrame) * 0.515;
+      const innerHalfH = (refH * sFrame) * 0.515;
       const barThick = 0.14;
       const barDepth = 0.42;
 
@@ -877,12 +892,12 @@
         metalness: 0.55
       });
 
-      const span = innerHalf * 2 + barThick * 2;
+      const spanW = innerHalfW * 2 + barThick * 2;
       const bars = [
-        [span, barThick, barDepth, 0,  innerHalf + barThick / 2, frameZ],
-        [span, barThick, barDepth, 0, -innerHalf - barThick / 2, frameZ],
-        [barThick, innerHalf * 2, barDepth, -innerHalf - barThick / 2, 0, frameZ],
-        [barThick, innerHalf * 2, barDepth,  innerHalf + barThick / 2, 0, frameZ],
+        [spanW, barThick, barDepth, 0,  innerHalfH + barThick / 2, frameZ],
+        [spanW, barThick, barDepth, 0, -innerHalfH - barThick / 2, frameZ],
+        [barThick, innerHalfH * 2, barDepth, -innerHalfW - barThick / 2, 0, frameZ],
+        [barThick, innerHalfH * 2, barDepth,  innerHalfW + barThick / 2, 0, frameZ],
       ];
       bars.forEach(([w, h, d, x, y, z]) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), woodMat);
@@ -892,12 +907,12 @@
       });
 
       const lip = 0.015;
-      const lipSpan = innerHalf * 2 + lip * 2;
+      const lipSpanW = innerHalfW * 2 + lip * 2;
       const lips = [
-        [lipSpan, lip, 0.03, 0,  innerHalf + lip / 2, frameZ + barDepth * 0.46],
-        [lipSpan, lip, 0.03, 0, -innerHalf - lip / 2, frameZ + barDepth * 0.46],
-        [lip, innerHalf * 2, 0.03, -innerHalf - lip / 2, 0, frameZ + barDepth * 0.46],
-        [lip, innerHalf * 2, 0.03,  innerHalf + lip / 2, 0, frameZ + barDepth * 0.46],
+        [lipSpanW, lip, 0.03, 0,  innerHalfH + lip / 2, frameZ + barDepth * 0.46],
+        [lipSpanW, lip, 0.03, 0, -innerHalfH - lip / 2, frameZ + barDepth * 0.46],
+        [lip, innerHalfH * 2, 0.03, -innerHalfW - lip / 2, 0, frameZ + barDepth * 0.46],
+        [lip, innerHalfH * 2, 0.03,  innerHalfW + lip / 2, 0, frameZ + barDepth * 0.46],
       ];
       lips.forEach(([w, h, d, x, y, z]) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), brassMat);
@@ -911,10 +926,12 @@
         roughness: 0.92,
         metalness: 0.02
       });
-      const wingDepths = [1.4, -1.3, -4.1, -7.1];
-      wingDepths.forEach((wz) => {
-        const ws = (camRefZ - wz) / camRefZ;
-        const edgeX = (refH * ws) * 0.56;
+      const wingSteps = 4;
+      for (let i = 1; i <= wingSteps; i++) {
+        const t = i / (wingSteps + 1);
+        const wz = THREE.MathUtils.lerp(maxLayerZ, minLayerZ, t);
+        const ws = Math.max(0.25, (camRefZ - wz) / camRefZ);
+        const edgeX = (refH * artAspect * ws) * 0.56;
         const wingH = refH * ws * 1.35;
         [-1, 1].forEach((side) => {
           const colMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42 * ws, wingH, 0.24), wingMat);
@@ -923,7 +940,7 @@
           colMesh.renderOrder = 1;
           group.add(colMesh);
         });
-      });
+      }
 
       const beamOp = stageCfg?.beamOpacity ?? 0.042;
       if (beamOp > 0.001) {
@@ -945,14 +962,14 @@
             }
           `
         });
-        const beam1 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 8.2), beamMat);
+        const beam1 = new THREE.Mesh(new THREE.PlaneGeometry(4.2 * artAspect, 8.2), beamMat);
         beam1.position.set(-0.55, 1.35, 0.35);
         beam1.rotation.z = -0.26;
         beam1.renderOrder = 9;
         group.add(beam1);
 
-        const beam2 = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 9.5), beamMat);
-        beam2.position.set(-0.9, 1.85, -3.2);
+        const beam2 = new THREE.Mesh(new THREE.PlaneGeometry(5.0 * artAspect, 9.5), beamMat);
+        beam2.position.set(-0.9, 1.85, Math.max(minLayerZ * 0.45, -3.2));
         beam2.rotation.z = -0.22;
         beam2.renderOrder = 3;
         group.add(beam2);
@@ -972,6 +989,7 @@
 
     let storyConfig = null;
     let activeStoryPath = 'stories/adoration.json';
+    let currentArtAspect = 1.0;
     let savedFileHandle = null;
     let layers = [];
     let theaterGroup = null;
@@ -1056,19 +1074,32 @@
       while (worldGroup.children.length > 0) {
         const child = worldGroup.children[0];
         worldGroup.remove(child);
-        child.traverse?.((obj) => {
-          if (obj.geometry) obj.geometry.dispose();
-          if (obj.material) {
-            if (obj.material.uniforms?.uMap?.value) obj.material.uniforms.uMap.value.dispose();
-            if (obj.material.map) obj.material.map.dispose();
-            obj.material.dispose();
-          }
-        });
+        disposeObjectTree(child);
       }
       layers = [];
       theaterGroup = null;
       groundMesh = null;
       dustPoints = null;
+    }
+
+    function applyArtworkAspect(newAspect) {
+      if (!storyConfig || !Number.isFinite(newAspect) || newAspect <= 0.2 || newAspect >= 5.0) return;
+      currentArtAspect = newAspect;
+      const camRefZ = storyConfig.artwork.camRefZ ?? 7.20;
+      const refH = storyConfig.artwork.refHeight ?? 4.0;
+      layers.forEach((L) => {
+        const dist = Math.max(0.5, camRefZ - L.def.z);
+        const s = dist / camRefZ;
+        const pad = L.def.padding ?? (L.def.isBg ? 1.50 : 1.0);
+        L.mesh.scale.set(refH * currentArtAspect * s * pad, refH * s * pad, 1);
+      });
+      if (theaterGroup) {
+        worldGroup.remove(theaterGroup);
+        disposeObjectTree(theaterGroup);
+        theaterGroup = buildTheaterStage(storyConfig, storyConfig.environment?.theaterStage, currentArtAspect);
+        theaterGroup.visible = uiStageBox.checked;
+        worldGroup.add(theaterGroup);
+      }
     }
 
     function refreshStatus() {
@@ -1096,6 +1127,14 @@
       layer.mat.uniforms.uMap.value = tex;
       if (oldTex) oldTex.dispose();
       layer.loaded = true;
+
+      // 若剧本未手写 aspect，自动按原图宽高比对齐图层与舞台画框，防止非正方形画作拉伸
+      if (!storyConfig?.artwork?.aspect && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        const detected = img.naturalWidth / img.naturalHeight;
+        if (Math.abs(detected - currentArtAspect) > 0.015) {
+          applyArtworkAspect(detected);
+        }
+      }
       refreshStatus();
     }
 
@@ -1124,6 +1163,7 @@
 
       const art = cfg.artwork;
       const env = cfg.environment || {};
+      currentArtAspect = art.aspect || 1.0;
 
       document.title = `《${art.title}》视觉化阅读`;
       placardTitle.textContent = `${art.title}${art.subtitle ? ' · ' + art.subtitle : ''}`;
@@ -1189,20 +1229,20 @@
         const s = dist / camRefZ;
         const pad = def.padding ?? (def.isBg ? 1.50 : 1.0);
         mesh.position.set(0, 0, def.z);
-        mesh.scale.set(refH * s * pad, refH * s * pad, 1);
+        mesh.scale.set(refH * currentArtAspect * s * pad, refH * s * pad, 1);
         mesh.renderOrder = layerDefs.length - idx + 1;
         worldGroup.add(mesh);
         layers.push({ def, mesh, mat, loaded: false });
       });
 
       if (env.theaterStage?.enabled !== false) {
-        theaterGroup = buildTheaterStage(cfg, env.theaterStage);
+        theaterGroup = buildTheaterStage(cfg, env.theaterStage, currentArtAspect);
         theaterGroup.visible = uiStageBox.checked;
         worldGroup.add(theaterGroup);
       }
 
       if (!env.ground || env.ground.enabled !== false) {
-        const gGeo = new THREE.PlaneGeometry(20, 22, 48, 48);
+        const gGeo = new THREE.PlaneGeometry(22, 22, 48, 48);
         gGeo.rotateX(-Math.PI / 2);
         const gp = gGeo.attributes.position;
         for (let i = 0; i < gp.count; i++) {
@@ -1812,9 +1852,9 @@
     window.addEventListener('resize', resize);
     resize();
 
-    // ==================== 离屏合成与静态文字缓存 ====================
+    // ==================== 离屏合成与静态文字缓存（v2.0 视口内微透明挂载 + 30fps 稳定推流，修复 iframe 静帧） ====================
     const recordCanvas = document.createElement('canvas');
-    recordCanvas.style.cssText = 'position:fixed;left:-9999px;top:0;pointer-events:none;';
+    recordCanvas.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:1;';
     document.body.appendChild(recordCanvas);
     const recCtx = recordCanvas.getContext('2d', { alpha: false });
 
@@ -1824,7 +1864,6 @@
     const captionCtx = captionCanvas.getContext('2d');
 
     let recorder = null;
-    let recVideoTrack = null;
     let chunks = [];
     let isRecording = false;
     let autoStopAtCycleEnd = false;
@@ -1991,10 +2030,6 @@
           recCtx.globalAlpha = 1.0;
         }
       }
-
-      if (recVideoTrack && typeof recVideoTrack.requestFrame === 'function') {
-        recVideoTrack.requestFrame();
-      }
     }
 
     function pickRecorderFormat(preferMp4, hasAudio) {
@@ -2038,7 +2073,6 @@
         isRecording = false;
         autoStopAtCycleEnd = false;
         endHoldTimer = 0;
-        recVideoTrack = null;
         recorder.stop();
         const extLabel = formatSelect.value === 'mp4' ? 'MP4' : 'WebM';
         btnRecord.textContent = `录制 1080p 音画字幕成片（${extLabel}）`;
@@ -2079,9 +2113,9 @@
       composer.render();
       compositeRecordFrame();
 
-      const videoStream = recordCanvas.captureStream(0);
-      recVideoTrack = videoStream.getVideoTracks()[0] || null;
-      const tracks = recVideoTrack ? [recVideoTrack] : [];
+      // v2.0: 稳定 30fps 持续采样流，配合视口内微透明挂载，彻底解决 Chrome 嵌套 iframe 1 秒静帧问题
+      const videoStream = recordCanvas.captureStream(30);
+      const tracks = [...videoStream.getVideoTracks()];
       const hasAudio = !!(audioEnabled && audioDestNode);
       if (hasAudio) {
         tracks.push(...audioDestNode.stream.getAudioTracks());
@@ -2104,6 +2138,10 @@
 
       chunks = [];
       recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      recorder.onerror = (e) => {
+        statusText.textContent = '❌ 录制异常：' + (e.error?.message || '编码器中断');
+        stopRecordingNow();
+      };
       recorder.onstop = () => {
         const blobType = activeRecExt === 'mp4' ? 'video/mp4' : 'video/webm';
         const blob = new Blob(chunks, { type: blobType });
@@ -2115,9 +2153,6 @@
 
       recorder.start(1000);
       isRecording = true;
-      if (recVideoTrack && typeof recVideoTrack.requestFrame === 'function') {
-        recVideoTrack.requestFrame();
-      }
       btnRecord.textContent = `录制中 0% · 点击提前保存`;
       btnRecord.classList.add('recording');
     };

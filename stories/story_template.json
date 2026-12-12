@@ -1,11 +1,13 @@
 {
   "artwork": {
-    "id": "new_artwork_id",
+    "id": "new_group_painting_id",
     "title": "画作中文主标题",
     "subtitle": "Artwork Original Title",
     "artist": "Artist Name",
-    "year": "1500",
-    "assetBase": "./new_artwork_assets/",
+    "year": "1642",
+    "archetype": "forward_surge | center_pyramid | horizontal_confrontation | multi_light_theater",
+    "aspect": 1.2,
+    "assetBase": "./new_group_painting_assets/",
     "camRefZ": 7.2,
     "refHeight": 4.0,
     "baseFov": 31.5,
@@ -52,9 +54,9 @@
     {
       "id": "L1",
       "files": [
-        "L1_foreground.png"
+        "L1_lead_cluster.png"
       ],
-      "z": 3.45,
+      "z": 1.6,
       "isBg": false,
       "curve": 0.0,
       "padding": 1.0,
@@ -66,9 +68,9 @@
     {
       "id": "L2",
       "files": [
-        "L2_midfront.png"
+        "L2_flank_cluster.png"
       ],
-      "z": 1.85,
+      "z": 0.6,
       "isBg": false,
       "curve": 0.0,
       "padding": 1.0,
@@ -80,9 +82,9 @@
     {
       "id": "L3",
       "files": [
-        "L3_hero.png"
+        "L3_mid_focal_props.png"
       ],
-      "z": 0.0,
+      "z": -0.45,
       "isBg": false,
       "curve": 0.0,
       "padding": 1.0,
@@ -94,11 +96,11 @@
     {
       "id": "L4",
       "files": [
-        "L4_midback.png"
+        "L4_crowd_wall_pikes.png"
       ],
-      "z": -2.65,
+      "z": -1.65,
       "isBg": false,
-      "curve": 0.07,
+      "curve": 0.05,
       "padding": 1.0,
       "nearFade": [
         0.18,
@@ -108,25 +110,11 @@
     {
       "id": "L5",
       "files": [
-        "L5_canopy.png"
+        "L5_architecture_bg.jpg"
       ],
-      "z": -5.45,
-      "isBg": false,
-      "curve": 0.0,
-      "padding": 1.0,
-      "nearFade": [
-        0.05,
-        0.36
-      ]
-    },
-    {
-      "id": "L6",
-      "files": [
-        "L6_background.jpg"
-      ],
-      "z": -9.3,
+      "z": -4.2,
       "isBg": true,
-      "curve": 0.16,
+      "curve": 0.14,
       "padding": 1.55
     }
   ],
@@ -138,7 +126,7 @@
       "tJump": 0.0,
       "act": "ACT 01 / 04",
       "title": "序幕 · 全景建立",
-      "desc": "以1:1原始画幅建立整体构图与光影秩序。"
+      "desc": "以1:1原始画幅建立群像构图与光影秩序。"
     },
     {
       "id": 2,
@@ -147,16 +135,16 @@
       "tJump": 0.35,
       "act": "ACT 02 / 04",
       "title": "视觉核心 · 主角凝视",
-      "desc": "镜头推进至核心人物面部，细赏笔触与神态。"
+      "desc": "顺构图轴线推进至核心人物，细赏动作与笔触。"
     },
     {
       "id": 3,
-      "short": "03 远景",
+      "short": "03 群像",
       "tStart": 0.6,
       "tJump": 0.7,
       "act": "ACT 03 / 04",
-      "title": "空间纵深 · 远景呼应",
-      "desc": "穿过前景遮挡层，揭示背景建筑与叙事隐喻。"
+      "title": "空间层次 · 光点与仪仗",
+      "desc": "焦点穿透至中后景人物团块与手持道具阵型。"
     },
     {
       "id": 4,
@@ -190,32 +178,32 @@
       "cam": [
         0.0,
         0.0,
-        1.45
+        3.1
       ],
       "look": [
         0.0,
         0.0,
-        0.0
+        1.6
       ],
-      "focusZ": 0.0,
-      "fov": 26.5,
+      "focusZ": 1.6,
+      "fov": 27.0,
       "speed": 0.3
     },
     {
       "t": 0.7,
       "cam": [
-        0.0,
-        0.85,
-        -4.6
+        0.35,
+        0.25,
+        1.8
       ],
       "look": [
-        0.0,
-        1.2,
-        -9.3
+        -0.3,
+        0.15,
+        -1.65
       ],
-      "focusZ": -9.3,
-      "fov": 34.0,
-      "speed": 0.45
+      "focusZ": -1.65,
+      "fov": 31.5,
+      "speed": 0.42
     },
     {
       "t": 0.985,
