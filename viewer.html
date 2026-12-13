@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>视觉化阅读 · 展陈级 3D 叙事观展引擎 v2.4</title>
+  <title>视觉化阅读 · 展陈级 3D 叙事电影读画引擎 v3.0</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -28,6 +28,15 @@
       background: #060504;
     }
     canvas { display: block; }
+    #editorialCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 12;
+      display: none;
+    }
 
     /* 片头片名卡与片尾渐黑仪式层 */
     #ritualOverlay {
@@ -444,6 +453,7 @@
 </head>
 <body>
   <div id="stage">
+    <canvas id="editorialCanvas"></canvas>
     <div id="ritualOverlay">
       <div id="ritualCard">
         <div id="ritualTitle" class="ritual-title"></div>
@@ -462,7 +472,7 @@
 
     <div id="placard">
       <div id="placardTitle" class="placard-title">加载中…</div>
-      <div id="placardMeta" class="placard-meta">Visual Reading Engine v2.4</div>
+      <div id="placardMeta" class="placard-meta">Visual Reading Engine v3.0</div>
     </div>
 
     <div id="captionBox">
@@ -532,6 +542,15 @@
       <input id="dirShotSpeed" type="range" min="0.15" max="1.2" step="0.02" value="0.40" />
     </div>
 
+    <div class="group">
+      <label>进入本帧的电影转场（剪辑/混合模式生效）</label>
+      <select id="dirCutType">
+        <option value="none">连续平滑运镜（无剪辑）</option>
+        <option value="dissolve">慢叠化切入（Slow Dissolve · 1.5s）</option>
+        <option value="breath_cut">呼吸黑场气口（Breath Cut · 0.7s）</option>
+      </select>
+    </div>
+
     <button id="btnUpdateShot" class="panel-btn primary">覆盖更新当前关键帧</button>
     <div class="btn-row-2">
       <button id="btnInsertShot" class="panel-btn">插入新关键帧</button>
@@ -552,7 +571,7 @@
 
   <!-- v2.3 展陈美学与录制控制台（已彻底移除 3D 话剧舞台前框/侧幕/光柱） -->
   <div id="panel" class="side-panel collapsed">
-    <h3>视觉化阅读 · 展陈美学控制台 v2.4</h3>
+    <h3>视觉化阅读 · 电影读画控制台 v3.0</h3>
     <div id="statusText" class="status">正在读取剧本配置…</div>
 
     <button id="btnPickFiles" class="panel-btn dashed">选择文件（JSON / 图层 / 配乐 多选）</button>
@@ -564,6 +583,15 @@
         <option value="narrative">电影叙事巡礼（自动播放 · 无缝闭环）</option>
         <option value="scrub">手动滚轮 / 拖拽细赏（自由停留）</option>
         <option value="director">导演取景器（构图监视 & 录关键帧）</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label>镜头剪辑路由策略 <span id="valCameraMode">自动</span></label>
+      <select id="cameraModeSelect">
+        <option value="auto">跟随剧本智能路由（推荐）</option>
+        <option value="continuous_oner">强制一镜到底（连续长镜头对比）</option>
+        <option value="editorial_montage">强制电影蒙太奇（启用叠化/双画框）</option>
       </select>
     </div>
 
@@ -604,6 +632,11 @@
     </div>
 
     <div class="group">
+      <label>同层柔边聚光池（外围压暗+微降饱和） <span id="valFocusPool">75%</span></label>
+      <input id="focusPool" type="range" min="0" max="1.0" step="0.05" value="0.75" />
+    </div>
+
+    <div class="group">
       <label>胶片有机微颗粒（去色带/粘合空间） <span id="valGrain">2.2%</span></label>
       <input id="filmGrain" type="range" min="0" max="0.06" step="0.002" value="0.022" />
     </div>
@@ -636,6 +669,18 @@
     <label class="row-check">
       <input id="toggleEnv" type="checkbox" checked />
       显示画廊空间微尘
+    </label>
+    <label class="row-check">
+      <input id="toggleOverlays" type="checkbox" checked />
+      显示 3D 大师隐形构图解构线（渐绘消散）
+    </label>
+    <label class="row-check">
+      <input id="toggleRakingLight" type="checkbox" checked />
+      启用物理掠射光微角巡扫（呈现壁画/油画肌理）
+    </label>
+    <label class="row-check">
+      <input id="toggleRoomTone" type="checkbox" checked />
+      静默留白幕叠加微弱展厅石质空间残响
     </label>
     <label class="row-check">
       <input id="showCaptions" type="checkbox" checked />
@@ -803,6 +848,9 @@
       uniform float uBlur;
       uniform float uNearFade;
       uniform float uFocusDim;
+      uniform float uFocusPoolStrength;
+      uniform float uFocusPoolRadius;
+      uniform float uFocusPoolDesat;
       uniform float uMediumType; // 0=oil_impasto, 1=wood_panel, 2=fresco
       uniform float uFogDensity;
       uniform vec3 uFogColor;
@@ -879,7 +927,7 @@
         }
 
         float sharp = 1.0 - smoothstep(0.001, 0.011, uBlur);
-        float bumpScale = uMediumType < 0.5 ? 0.68 : (uMediumType < 1.5 ? 0.48 : 0.30);
+        float bumpScale = uMediumType < 0.5 ? 0.72 : (uMediumType < 1.5 ? 0.52 : 0.42);
         float eps = 0.0016;
         float hL = luma(sampleLayer(vUv - vec2(eps, 0.0)).rgb);
         float hR = luma(sampleLayer(vUv + vec2(eps, 0.0)).rgb);
@@ -896,7 +944,7 @@
         float sheenMask = uMediumType < 0.5
           ? smoothstep(0.24, 0.84, pixLum)
           : (uMediumType < 1.5 ? smoothstep(0.32, 0.88, pixLum) : 0.35);
-        float specStrength = uMediumType < 0.5 ? 0.17 : (uMediumType < 1.5 ? 0.085 : 0.025);
+        float specStrength = uMediumType < 0.5 ? 0.18 : (uMediumType < 1.5 ? 0.095 : 0.048);
         float keySpec = pow(max(dot(N, Hkey), 0.0), specExp) * specStrength * sheenMask * sharp;
 
         vec3 Lvec = uSpotPos - vWorldPos;
@@ -915,6 +963,17 @@
 
         lit *= uFocusDim;
 
+        // v3.0 同层柔边策展聚光池：围绕画眼保持 100% 鲜活原色，周围人物柔和退入低饱和暗影
+        if (uFocusPoolStrength > 0.005) {
+          vec2 deltaXY = (vWorldPos.xy - uSpotTarget.xy) * vec2(1.0, 1.16);
+          float radialDist = length(deltaXY);
+          float outsidePool = smoothstep(uFocusPoolRadius * 0.42, uFocusPoolRadius * 1.48, radialDist);
+          float poolFactor = outsidePool * uFocusPoolStrength;
+          float gray = luma(lit);
+          lit = mix(lit, vec3(gray), poolFactor * uFocusPoolDesat);
+          lit *= (1.0 - poolFactor * 0.22);
+        }
+
         float camDist = length(cameraPosition - vWorldPos);
         float fogFactor = 1.0 - exp(-pow(max(camDist - 2.6, 0.0) * uFogDensity, 1.55));
         lit = mix(lit, uFogColor, clamp(fogFactor, 0.0, 0.48));
@@ -929,6 +988,8 @@
     let audioFilter = null;
     let audioDestNode = null;
     let audioSource = null;
+    let roomToneSource = null;
+    let roomToneGain = null;
     let chapterAudioEnergy = 1.0;
     let smoothAudioEnergy = 1.0;
     let seamlessBuffer = null;
@@ -952,6 +1013,40 @@
         audioFilter.connect(audioGain);
         audioGain.connect(audioCtx.destination);
         audioGain.connect(audioDestNode);
+
+        // v3.0 极克制展厅石质空间底噪残响（-42dB，让静默留白幕如置身真实大厅而非死寂）
+        const rtLen = audioCtx.sampleRate * 4;
+        const rtBuf = audioCtx.createBuffer(2, rtLen, audioCtx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = rtBuf.getChannelData(ch);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < rtLen; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + white * 0.029;
+            b1 = 0.985 * b1 + white * 0.032;
+            b2 = 0.950 * b2 + white * 0.048;
+            data[i] = (b0 + b1 + b2) * 0.018;
+          }
+          const xf = 2400;
+          for (let i = 0; i < xf; i++) {
+            const k = i / xf;
+            data[i] = data[i] * k + data[rtLen - xf + i] * (1 - k);
+          }
+        }
+        const rtFilter = audioCtx.createBiquadFilter();
+        rtFilter.type = 'bandpass';
+        rtFilter.frequency.value = 260;
+        rtFilter.Q.value = 0.7;
+        roomToneGain = audioCtx.createGain();
+        roomToneGain.gain.value = 0.0;
+        roomToneSource = audioCtx.createBufferSource();
+        roomToneSource.buffer = rtBuf;
+        roomToneSource.loop = true;
+        roomToneSource.connect(rtFilter);
+        rtFilter.connect(roomToneGain);
+        roomToneGain.connect(audioCtx.destination);
+        roomToneGain.connect(audioDestNode);
+        roomToneSource.start(0);
       }
     }
 
@@ -1009,6 +1104,11 @@
       audioGain.gain.cancelScheduledValues(audioCtx.currentTime);
       audioGain.gain.setValueAtTime(Math.max(0.0005, audioGain.gain.value), audioCtx.currentTime);
       audioGain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + fadeSec);
+      if (roomToneGain) {
+        roomToneGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        roomToneGain.gain.setValueAtTime(roomToneGain.gain.value, audioCtx.currentTime);
+        roomToneGain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + fadeSec);
+      }
     }
 
     function restoreAudioVolume(fadeSec = 0.8) {
@@ -1118,9 +1218,22 @@
     let savedFileHandle = null;
     let layers = [];
     let dustPoints = null;
+    let overlayGroups = [];
+    let baseKeyLightDir = new THREE.Vector3(-0.55, 0.68, 0.72).normalize();
     let camCurve = null;
     let lookCurve = null;
+    let narrativeSegments = [];
+    let activeSegmentIdx = 0;
     let chapButtons = [];
+
+    // v3.0 电影剪辑合成层（慢叠化 / 呼吸黑场 / 策展双画框对照）
+    const editorialCanvas = document.getElementById('editorialCanvas');
+    const editorialCtx = editorialCanvas.getContext('2d');
+    const prevFrameCanvas = document.createElement('canvas');
+    const prevFrameCtx = prevFrameCanvas.getContext('2d');
+    let activeTransition = null;
+    let editorialOverlayAlpha = 0.0;
+    let isEditorialVisible = false;
 
     let progress = 0.0;
     let targetProgress = 0.0;
@@ -1155,6 +1268,7 @@
     const chapterBar = document.getElementById('chapterBar');
 
     const modeSelect = document.getElementById('modeSelect');
+    const cameraModeSelect = document.getElementById('cameraModeSelect');
     const aspectSelect = document.getElementById('aspectSelect');
     const mediumSelect = document.getElementById('mediumSelect');
     const formatSelect = document.getElementById('formatSelect');
@@ -1164,6 +1278,7 @@
     const uiSpeed = document.getElementById('paceSpeed');
     const uiBokeh = document.getElementById('bokehStrength');
     const uiFocusDim = document.getElementById('focusDim');
+    const uiFocusPool = document.getElementById('focusPool');
     const uiFilmGrain = document.getElementById('filmGrain');
     const uiVignette = document.getElementById('vignetteLevel');
     const uiAlphaChoke = document.getElementById('alphaChoke');
@@ -1171,6 +1286,9 @@
     const uiSpotLevel = document.getElementById('spotLevel');
     const uiCaptions = document.getElementById('showCaptions');
     const uiEnv = document.getElementById('toggleEnv');
+    const uiOverlays = document.getElementById('toggleOverlays');
+    const uiRakingLight = document.getElementById('toggleRakingLight');
+    const uiRoomTone = document.getElementById('toggleRoomTone');
     const uiAutoKey = document.getElementById('autoKeyWhite');
     const uiRecordFull = document.getElementById('recordFullCycle');
     const uiRecordRitual = document.getElementById('recordFilmRitual');
@@ -1250,6 +1368,185 @@
       }
       layers = [];
       dustPoints = null;
+      overlayGroups = [];
+      activeTransition = null;
+      editorialOverlayAlpha = 0.0;
+      isEditorialVisible = false;
+      editorialCanvas.style.display = 'none';
+    }
+
+    function getEffectiveCameraMode() {
+      const override = cameraModeSelect.value;
+      if (override !== 'auto') return override;
+      const cfgMode = storyConfig?.artwork?.cameraMode;
+      if (cfgMode) return cfgMode;
+      const hasEditorial = (storyConfig?.shots || []).some(s => s.cutType && s.cutType !== 'none')
+                        || (storyConfig?.diptychs || []).length > 0;
+      return hasEditorial ? 'editorial_montage' : 'continuous_oner';
+    }
+
+    function refreshCameraModeBadge() {
+      const eff = getEffectiveCameraMode();
+      const map = {
+        continuous_oner: '一镜到底',
+        editorial_montage: '电影蒙太奇',
+        hybrid_cinema: '混合叙事'
+      };
+      const tag = map[eff] || '一镜到底';
+      document.getElementById('valCameraMode').textContent =
+        cameraModeSelect.value === 'auto' ? `自动 · ${tag}` : tag;
+    }
+
+    function paintingUvToWorld(u, v, zVal) {
+      const camRefZ = storyConfig?.artwork?.camRefZ ?? 7.20;
+      const refH = storyConfig?.artwork?.refHeight ?? 4.0;
+      const s = Math.max(0.15, (camRefZ - zVal) / camRefZ);
+      return new THREE.Vector3(
+        (u - 0.5) * refH * currentArtAspect * s,
+        (0.5 - v) * refH * s,
+        zVal
+      );
+    }
+
+    function resolveOverlayPoint(pt, space, defaultZ) {
+      if (space === 'world' && pt.length >= 3) {
+        return new THREE.Vector3(pt[0], pt[1], pt[2]);
+      }
+      const zVal = pt.length >= 3 ? pt[2] : defaultZ;
+      return paintingUvToWorld(pt[0], pt[1], zVal);
+    }
+
+    function buildSubdividedLinePts(p0, p1, steps = 32) {
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        pts.push(new THREE.Vector3().lerpVectors(p0, p1, i / steps));
+      }
+      return pts;
+    }
+
+    function buildAnalyticalOverlays(cfg) {
+      overlayGroups.forEach(og => {
+        worldGroup.remove(og.group);
+        disposeObjectTree(og.group);
+      });
+      overlayGroups = [];
+
+      const defs = cfg?.analyticalOverlays || [];
+      if (!defs.length) return;
+
+      const camRefZ = cfg.artwork?.camRefZ ?? 7.20;
+      const refH = cfg.artwork?.refHeight ?? 4.0;
+
+      defs.forEach((def) => {
+        const grp = new THREE.Group();
+        const col = new THREE.Color(def.color || '#ebd094');
+        const maxOp = def.opacity ?? 0.54;
+        const space = def.space || 'painting';
+        const defaultZ = (def.z ?? 0.03) + 0.025;
+        const drawables = [];
+
+        (def.elements || []).forEach((el) => {
+          const elZ = el.z != null ? el.z + 0.025 : defaultZ;
+          const makeMat = () => new THREE.LineBasicMaterial({
+            color: col,
+            transparent: true,
+            opacity: 0.0,
+            depthTest: false,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          });
+
+          if (el.type === 'line' && el.from && el.to) {
+            const p0 = resolveOverlayPoint(el.from, space, elZ);
+            const p1 = resolveOverlayPoint(el.to, space, elZ);
+            const pts = buildSubdividedLinePts(p0, p1, 36);
+            const geo = new THREE.BufferGeometry().setFromPoints(pts);
+            const mat = makeMat();
+            const line = new THREE.Line(geo, mat);
+            line.renderOrder = 15;
+            grp.add(line);
+            drawables.push({ obj: line, geo, mat, totalVerts: pts.length, maxOp, isStroke: true });
+          } else if (el.type === 'polyline' && Array.isArray(el.points) && el.points.length >= 2) {
+            const raw = el.points.map(p => resolveOverlayPoint(p, space, elZ));
+            if (el.closed) raw.push(raw[0].clone());
+            const pts = [];
+            for (let i = 0; i < raw.length - 1; i++) {
+              const seg = buildSubdividedLinePts(raw[i], raw[i + 1], 20);
+              pts.push(...(i === 0 ? seg : seg.slice(1)));
+            }
+            const geo = new THREE.BufferGeometry().setFromPoints(pts);
+            const mat = makeMat();
+            const line = new THREE.Line(geo, mat);
+            line.renderOrder = 15;
+            grp.add(line);
+            drawables.push({ obj: line, geo, mat, totalVerts: pts.length, maxOp, isStroke: true });
+          } else if ((el.type === 'circle' || el.type === 'point') && (el.center || el.pos)) {
+            const center = resolveOverlayPoint(el.center || el.pos, space, elZ);
+            const s = Math.max(0.15, (camRefZ - center.z) / camRefZ);
+            const rWorld = space === 'world'
+              ? (el.radius ?? (el.type === 'point' ? 0.07 : 0.45))
+              : (el.radius ?? (el.type === 'point' ? 0.016 : 0.10)) * refH * s;
+            const segs = 56;
+            const pts = [];
+            for (let i = 0; i <= segs; i++) {
+              const a = (i / segs) * Math.PI * 2;
+              pts.push(new THREE.Vector3(center.x + Math.cos(a) * rWorld, center.y + Math.sin(a) * rWorld, center.z));
+            }
+            const geo = new THREE.BufferGeometry().setFromPoints(pts);
+            const mat = makeMat();
+            const ring = new THREE.Line(geo, mat);
+            ring.renderOrder = 16;
+            grp.add(ring);
+            drawables.push({ obj: ring, geo, mat, totalVerts: pts.length, maxOp: Math.min(0.85, maxOp * 1.2), isStroke: true });
+
+            if (el.type === 'point') {
+              const cr = rWorld * 1.75;
+              const hPts = [new THREE.Vector3(center.x - cr, center.y, center.z), new THREE.Vector3(center.x + cr, center.y, center.z)];
+              const vPts = [new THREE.Vector3(center.x, center.y - cr, center.z), new THREE.Vector3(center.x, center.y + cr, center.z)];
+              [hPts, vPts].forEach((pair) => {
+                const cg = new THREE.BufferGeometry().setFromPoints(pair);
+                const cm = makeMat();
+                const cl = new THREE.Line(cg, cm);
+                cl.renderOrder = 16;
+                grp.add(cl);
+                drawables.push({ obj: cl, geo: cg, mat: cm, totalVerts: 2, maxOp: maxOp * 0.9, isStroke: false });
+              });
+            }
+          }
+        });
+
+        grp.visible = false;
+        worldGroup.add(grp);
+        overlayGroups.push({ def, group: grp, drawables });
+      });
+    }
+
+    function updateAnalyticalOverlays(p) {
+      const enabled = uiOverlays.checked && modeSelect.value !== 'director';
+      overlayGroups.forEach((og) => {
+        const { tStart, tEnd } = og.def;
+        if (!enabled || p < tStart || p > tEnd || tEnd <= tStart) {
+          og.group.visible = false;
+          return;
+        }
+        const local = (p - tStart) / (tEnd - tStart);
+        const drawProg = smoothstep(0.0, 0.28, local);
+        const fadeIn = smoothstep(0.0, 0.16, local);
+        const fadeOut = 1.0 - smoothstep(0.74, 1.0, local);
+        const vis = fadeIn * fadeOut;
+        if (vis <= 0.004) {
+          og.group.visible = false;
+          return;
+        }
+        og.group.visible = true;
+        og.drawables.forEach((d) => {
+          d.mat.opacity = d.maxOp * vis;
+          if (d.isStroke) {
+            const count = Math.max(2, Math.round(d.totalVerts * drawProg));
+            d.geo.setDrawRange(0, count);
+          }
+        });
+      });
     }
 
     function applyArtworkAspect(newAspect) {
@@ -1263,6 +1560,9 @@
         const pad = L.def.padding ?? (L.def.isBg ? 1.50 : 1.0);
         L.mesh.scale.set(refH * currentArtAspect * s * pad, refH * s * pad, 1);
       });
+      if (storyConfig?.analyticalOverlays?.length) {
+        buildAnalyticalOverlays(storyConfig);
+      }
     }
 
     function refreshStatus() {
@@ -1310,25 +1610,62 @@
       });
     }
 
+    function buildCurveFromShots(list, key) {
+      const pts = [];
+      list.forEach((s, idx) => {
+        const v = new THREE.Vector3(...s[key]);
+        if (idx > 0 && v.distanceToSquared(pts[idx - 1]) < 1e-6) {
+          v.z += 0.0008;
+        }
+        pts.push(v);
+      });
+      return new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+    }
+
     function rebuildSplinesFromConfig() {
       const shots = storyConfig?.shots || [];
       if (shots.length < 2) return;
-      const camPts = [];
-      const lookPts = [];
-      shots.forEach((s, idx) => {
-        const cp = new THREE.Vector3(...s.cam);
-        const lp = new THREE.Vector3(...s.look);
-        if (idx > 0 && cp.distanceToSquared(camPts[idx - 1]) < 1e-6) {
-          cp.z += 0.0008;
+
+      camCurve = buildCurveFromShots(shots, 'cam');
+      lookCurve = buildCurveFromShots(shots, 'look');
+
+      const effMode = getEffectiveCameraMode();
+      const allowCuts = effMode !== 'continuous_oner';
+      narrativeSegments = [];
+      let segStart = 0;
+
+      for (let i = 1; i < shots.length; i++) {
+        const ct = shots[i].cutType;
+        if (allowCuts && i < shots.length - 1 && (ct === 'dissolve' || ct === 'breath_cut')) {
+          const segShots = shots.slice(segStart, i);
+          narrativeSegments.push({
+            startIdx: segStart,
+            endIdx: i - 1,
+            tStart: segShots[0].t,
+            tEnd: shots[i].t,
+            entryCutType: segStart === 0 ? 'none' : (shots[segStart].cutType || 'none'),
+            entryCutDur: shots[segStart].cutDuration ?? (shots[segStart].cutType === 'breath_cut' ? 0.7 : 1.5),
+            shots: segShots,
+            camCurve: segShots.length >= 2 ? buildCurveFromShots(segShots, 'cam') : null,
+            lookCurve: segShots.length >= 2 ? buildCurveFromShots(segShots, 'look') : null
+          });
+          segStart = i;
         }
-        if (idx > 0 && lp.distanceToSquared(lookPts[idx - 1]) < 1e-6) {
-          lp.z += 0.0008;
-        }
-        camPts.push(cp);
-        lookPts.push(lp);
+      }
+      const tailShots = shots.slice(segStart);
+      narrativeSegments.push({
+        startIdx: segStart,
+        endIdx: shots.length - 1,
+        tStart: tailShots[0].t,
+        tEnd: 1.0,
+        entryCutType: segStart === 0 ? 'none' : (shots[segStart].cutType || 'none'),
+        entryCutDur: shots[segStart].cutDuration ?? (shots[segStart].cutType === 'breath_cut' ? 0.7 : 1.5),
+        shots: tailShots,
+        camCurve: tailShots.length >= 2 ? buildCurveFromShots(tailShots, 'cam') : null,
+        lookCurve: tailShots.length >= 2 ? buildCurveFromShots(tailShots, 'look') : null
       });
-      camCurve = new THREE.CatmullRomCurve3(camPts, false, 'centripetal', 0.5);
-      lookCurve = new THREE.CatmullRomCurve3(lookPts, false, 'centripetal', 0.5);
+
+      refreshCameraModeBadge();
       refreshShotDropdown();
     }
 
@@ -1384,6 +1721,15 @@
 
       const keyLightArr = env.keyLightDir || [-0.55, 0.68, 0.72];
       const keyLightVec = new THREE.Vector3(...keyLightArr).normalize();
+      baseKeyLightDir.copy(keyLightVec);
+
+      if (env.focusPool != null) {
+        uiFocusPool.value = env.focusPool;
+        document.getElementById('valFocusPool').textContent = Math.round(env.focusPool * 100) + '%';
+      }
+      if (env.rakingLight != null) {
+        uiRakingLight.checked = !!env.rakingLight;
+      }
 
       const camRefZ = art.camRefZ ?? 7.20;
       const refH = art.refHeight ?? 4.0;
@@ -1408,6 +1754,9 @@
             uBlur: { value: 0.0 },
             uNearFade: { value: 1.0 },
             uFocusDim: { value: 1.0 },
+            uFocusPoolStrength: { value: 0.0 },
+            uFocusPoolRadius: { value: env.focusPoolRadius ?? 1.45 },
+            uFocusPoolDesat: { value: env.focusPoolDesat ?? 0.24 },
             uMediumType: { value: medCode },
             uFogDensity: { value: fogDensity },
             uFogColor: { value: fogColor.clone() },
@@ -1467,7 +1816,9 @@
         worldGroup.add(dustPoints);
       }
 
+      buildAnalyticalOverlays(cfg);
       rebuildSplinesFromConfig();
+      activeSegmentIdx = 0;
 
       chapterBar.innerHTML = '';
       chapButtons = [];
@@ -1542,28 +1893,193 @@
     }
 
     function sampleNarrative(p) {
-      const shots = storyConfig.shots;
-      const n = shots.length;
       const clamped = Math.min(1, Math.max(0, p));
+      let segIdx = 0;
+      for (let k = narrativeSegments.length - 1; k >= 0; k--) {
+        if (clamped >= narrativeSegments[k].tStart - 1e-6) { segIdx = k; break; }
+      }
+      const seg = narrativeSegments[segIdx];
+      if (!seg) {
+        return {
+          segIdx: 0,
+          cam: new THREE.Vector3(0, 0, 7.2),
+          look: new THREE.Vector3(0, 0, 0),
+          tangent: new THREE.Vector3(0, 0, -1),
+          focusZ: 0, fov: 31.5, speed: 0.4, bokehMult: 1.0
+        };
+      }
+
+      const shots = seg.shots;
+      const n = shots.length;
+
+      if (n === 1) {
+        const s0 = shots[0];
+        const segSpan = Math.max(0.0001, seg.tEnd - seg.tStart);
+        const frac = THREE.MathUtils.clamp((clamped - seg.tStart) / segSpan, 0, 1);
+        const cam = new THREE.Vector3(...s0.cam);
+        const look = new THREE.Vector3(...s0.look);
+        const dir = new THREE.Vector3().subVectors(look, cam);
+        cam.addScaledVector(dir, frac * 0.045);
+        return {
+          segIdx,
+          cam,
+          look,
+          tangent: new THREE.Vector3(0, 0, -1),
+          focusZ: s0.focusZ,
+          fov: s0.fov - frac * 0.5,
+          speed: s0.speed ?? 0.36,
+          bokehMult: s0.bokehMult ?? 1.0
+        };
+      }
+
       let i = 0;
       for (; i < n - 2; i++) {
         if (clamped <= shots[i + 1].t) break;
       }
       const s0 = shots[i], s1 = shots[i + 1];
       const span = Math.max(0.0001, s1.t - s0.t);
-      const rawLocal = (clamped - s0.t) / span;
+      const rawLocal = THREE.MathUtils.clamp((clamped - s0.t) / span, 0, 1);
       const smoothLocal = rawLocal * rawLocal * (3 - 2 * rawLocal);
-      const u = (i + rawLocal) / (n - 1);
+      const u = THREE.MathUtils.clamp((i + rawLocal) / (n - 1), 0, 1);
 
       return {
-        cam: camCurve.getPoint(u),
-        look: lookCurve.getPoint(u),
-        tangent: camCurve.getTangent(u),
+        segIdx,
+        cam: seg.camCurve.getPoint(u),
+        look: seg.lookCurve.getPoint(u),
+        tangent: seg.camCurve.getTangent(u),
         focusZ: THREE.MathUtils.lerp(s0.focusZ, s1.focusZ, smoothLocal),
         fov: THREE.MathUtils.lerp(s0.fov, s1.fov, smoothLocal),
-        speed: THREE.MathUtils.lerp(s0.speed, s1.speed, smoothLocal),
+        speed: THREE.MathUtils.lerp(s0.speed ?? 0.4, s1.speed ?? 0.4, smoothLocal),
         bokehMult: THREE.MathUtils.lerp(s0.bokehMult ?? 1.0, s1.bokehMult ?? 1.0, smoothLocal)
       };
+    }
+
+    function findActiveDiptych(p) {
+      if (getEffectiveCameraMode() === 'continuous_oner') return null;
+      if (modeSelect.value === 'director') return null;
+      const list = storyConfig?.diptychs || [];
+      for (const d of list) {
+        if (p >= d.tStart && p <= d.tEnd && d.tEnd > d.tStart) return d;
+      }
+      return null;
+    }
+
+    function captureOutgoingFrameForTransition(cutType, duration) {
+      const src = renderer.domElement;
+      if (prevFrameCanvas.width !== src.width || prevFrameCanvas.height !== src.height) {
+        prevFrameCanvas.width = src.width;
+        prevFrameCanvas.height = src.height;
+      }
+      prevFrameCtx.drawImage(src, 0, 0);
+      activeTransition = {
+        type: cutType,
+        timer: 0,
+        duration: Math.max(0.35, duration || (cutType === 'breath_cut' ? 0.7 : 1.5))
+      };
+    }
+
+    function applyCameraAndLayersForPose(camPos, lookPos, fovVal, focusZVal, bokehMultVal, dofActiveVal, elapsed) {
+      camera.position.copy(camPos);
+      camera.lookAt(lookPos);
+      if (Math.abs(camera.fov - fovVal) > 0.015) {
+        camera.fov = fovVal;
+        camera.updateProjectionMatrix();
+      }
+      const maxBokeh = parseFloat(uiBokeh.value) * bokehMultVal;
+      const focusDimMax = parseFloat(uiFocusDim.value);
+      const focusPoolMax = parseFloat(uiFocusPool.value);
+      const rakeAngle = uiRakingLight.checked ? Math.sin(elapsed * 0.42) * 0.16 * dofActiveVal : 0.0;
+      const curKeyDir = baseKeyLightDir.clone().applyAxisAngle(worldUp, rakeAngle);
+      if (uiRakingLight.checked) {
+        curKeyDir.y += Math.cos(elapsed * 0.31) * 0.05 * dofActiveVal;
+      }
+      curKeyDir.normalize();
+
+      layers.forEach((L) => {
+        const dz = camPos.z - L.mesh.position.z;
+        L.mat.uniforms.uKeyLightDir.value.copy(curKeyDir);
+        L.mat.uniforms.uSpotPos.value.set(camPos.x - 1.1, camPos.y + 2.0, camPos.z + 1.2);
+        L.mat.uniforms.uSpotTarget.value.copy(lookPos);
+        if (!L.def.isBg) {
+          const [nfMin, nfMax] = L.def.nearFade || [0.18, 0.78];
+          L.mat.uniforms.uNearFade.value = smoothstep(nfMin, nfMax, dz);
+        }
+        const focusErr = Math.abs(L.mesh.position.z - focusZVal);
+        L.mat.uniforms.uBlur.value = Math.min(0.024, (focusErr / 3.4) * maxBokeh) * dofActiveVal;
+        const dimAmt = Math.min(1.0, focusErr / 3.2) * focusDimMax * dofActiveVal;
+        L.mat.uniforms.uFocusDim.value = 1.0 - dimAmt;
+        L.mat.uniforms.uFocusPoolStrength.value = focusPoolMax * dofActiveVal;
+      });
+    }
+
+    function renderCuratorialDiptych(d, p, elapsed) {
+      const span = Math.max(0.001, d.tEnd - d.tStart);
+      const fadeT = Math.min(0.014, span * 0.22);
+      const mixAlpha = smoothstep(d.tStart, d.tStart + fadeT, p) * (1.0 - smoothstep(d.tEnd - fadeT, d.tEnd, p));
+      if (mixAlpha <= 0.004) return 0;
+
+      const W = renderer.domElement.width;
+      const H = renderer.domElement.height;
+      if (editorialCanvas.width !== W || editorialCanvas.height !== H) {
+        editorialCanvas.width = W;
+        editorialCanvas.height = H;
+      }
+
+      const halfW = Math.floor(W * 0.5);
+      const frac = ((p - d.tStart) / span) - 0.5;
+
+      const prevVis = overlayGroups.map(og => og.group.visible);
+      overlayGroups.forEach(og => { og.group.visible = false; });
+
+      const savedAspect = camera.aspect;
+      camera.aspect = (stageW * 0.5) / Math.max(1, stageH);
+      camera.updateProjectionMatrix();
+
+      // 左画框
+      const lCam = new THREE.Vector3(...d.left.cam);
+      const lLook = new THREE.Vector3(...d.left.look);
+      lCam.addScaledVector(new THREE.Vector3().subVectors(lLook, lCam), frac * 0.06);
+      applyCameraAndLayersForPose(lCam, lLook, d.left.fov ?? 26.5, d.left.focusZ ?? 0, d.left.bokehMult ?? 1.15, 1.0, elapsed);
+      composer.render();
+      editorialCtx.clearRect(0, 0, W, H);
+      editorialCtx.drawImage(renderer.domElement, 0, 0, W, H, 0, 0, halfW, H);
+
+      // 右画框
+      const rCam = new THREE.Vector3(...d.right.cam);
+      const rLook = new THREE.Vector3(...d.right.look);
+      rCam.addScaledVector(new THREE.Vector3().subVectors(rLook, rCam), frac * 0.06);
+      applyCameraAndLayersForPose(rCam, rLook, d.right.fov ?? 26.5, d.right.focusZ ?? 0, d.right.bokehMult ?? 1.15, 1.0, elapsed);
+      composer.render();
+      editorialCtx.drawImage(renderer.domElement, 0, 0, W, H, halfW, 0, W - halfW, H);
+
+      // 极细双画框暗缝与暖金发丝线
+      const scale = H / 720;
+      const gapW = Math.max(3, Math.round(4 * scale));
+      editorialCtx.fillStyle = '#060504';
+      editorialCtx.fillRect(halfW - Math.floor(gapW / 2), 0, gapW, H);
+      editorialCtx.fillStyle = 'rgba(216, 178, 114, 0.36)';
+      editorialCtx.fillRect(halfW, Math.round(28 * scale), Math.max(1, Math.round(1 * scale)), H - Math.round(56 * scale));
+
+      // 双画框极简策展小铭牌
+      if (uiCaptions.checked) {
+        editorialCtx.save();
+        editorialCtx.textBaseline = 'top';
+        editorialCtx.font = `500 ${12.5 * scale}px ${SANS_FONT_STACK}`;
+        editorialCtx.fillStyle = 'rgba(245, 236, 220, 0.88)';
+        if (d.left.label) {
+          drawCleanShadowText(editorialCtx, d.left.label, halfW * 0.5, 26 * scale, 1.6 * scale, scale, true);
+        }
+        if (d.right.label) {
+          drawCleanShadowText(editorialCtx, d.right.label, halfW + (W - halfW) * 0.5, 26 * scale, 1.6 * scale, scale, true);
+        }
+        editorialCtx.restore();
+      }
+
+      camera.aspect = savedAspect;
+      camera.updateProjectionMatrix();
+      overlayGroups.forEach((og, idx) => { og.group.visible = prevVis[idx]; });
+
+      return mixAlpha;
     }
 
     // ==================== 导演取景器与一键剧照抓拍 ====================
@@ -1575,6 +2091,7 @@
     const uiDirFocusZ = document.getElementById('dirFocusZ');
     const uiDirBokehMult = document.getElementById('dirBokehMult');
     const uiDirShotSpeed = document.getElementById('dirShotSpeed');
+    const uiDirCutType = document.getElementById('dirCutType');
 
     const dirCamPos = new THREE.Vector3(0, 0, 7.2);
     const dirLookTarget = new THREE.Vector3(0, 0, 0);
@@ -1604,7 +2121,8 @@
         const opt = document.createElement('option');
         opt.value = String(idx);
         const chapTag = findChapterNameForT(s.t);
-        opt.textContent = `#${String(idx + 1).padStart(2, '0')} [t=${s.t.toFixed(3)}] ${chapTag}`;
+        const cutTag = s.cutType === 'dissolve' ? ' ✦叠化' : (s.cutType === 'breath_cut' ? ' ◐气口' : '');
+        opt.textContent = `#${String(idx + 1).padStart(2, '0')} [t=${s.t.toFixed(3)}] ${chapTag}${cutTag}`;
         shotSelect.appendChild(opt);
       });
       const safeIdx = Math.min(Math.max(0, prevIdx), Math.max(0, (storyConfig.shots || []).length - 1));
@@ -1645,6 +2163,7 @@
       document.getElementById('valDirBokehMult').textContent = dirBokehMult.toFixed(2) + 'x';
       uiDirShotSpeed.value = (s.speed ?? 0.40).toFixed(2);
       document.getElementById('valDirSpeed').textContent = (s.speed ?? 0.40).toFixed(2);
+      uiDirCutType.value = s.cutType || 'none';
 
       progress = s.t;
       targetProgress = s.t;
@@ -1733,6 +2252,13 @@
       s.fov = Math.round(dirFov * 10) / 10;
       s.bokehMult = Math.round(dirBokehMult * 100) / 100;
       s.speed = Math.round(parseFloat(uiDirShotSpeed.value) * 100) / 100;
+      if (uiDirCutType.value === 'none') {
+        delete s.cutType;
+        delete s.cutDuration;
+      } else {
+        s.cutType = uiDirCutType.value;
+        s.cutDuration = uiDirCutType.value === 'breath_cut' ? 0.7 : 1.5;
+      }
       rebuildSplinesFromConfig();
       shotSelect.value = String(idx);
       dirStatus.textContent = `✅ 已更新 #${idx + 1} 关键帧，点下方「一键保存并更新剧本」写入硬盘`;
@@ -1791,6 +2317,11 @@
       snapCanvas.height = outH;
       snapCtx.globalAlpha = 1.0;
       snapCtx.drawImage(renderer.domElement, 0, 0, outW, outH);
+      if (isEditorialVisible && editorialOverlayAlpha > 0.005) {
+        snapCtx.globalAlpha = editorialOverlayAlpha;
+        snapCtx.drawImage(editorialCanvas, 0, 0, outW, outH);
+        snapCtx.globalAlpha = 1.0;
+      }
 
       if (includeCaptions) {
         if (placardCacheDirty || placardCanvas.width !== outW || placardCanvas.height !== outH) {
@@ -1974,6 +2505,13 @@
     uiSpeed.oninput = () => document.getElementById('valSpeed').textContent = parseFloat(uiSpeed.value).toFixed(2) + 'x';
     uiBokeh.oninput = () => document.getElementById('valBokeh').textContent = parseFloat(uiBokeh.value).toFixed(4);
     uiFocusDim.oninput = () => document.getElementById('valFocusDim').textContent = Math.round(parseFloat(uiFocusDim.value) * 100) + '%';
+    uiFocusPool.oninput = () => document.getElementById('valFocusPool').textContent = Math.round(parseFloat(uiFocusPool.value) * 100) + '%';
+    cameraModeSelect.onchange = () => {
+      activeTransition = null;
+      rebuildSplinesFromConfig();
+      const st = sampleNarrative(progress);
+      activeSegmentIdx = st.segIdx;
+    };
     uiFilmGrain.oninput = () => {
       const v = parseFloat(uiFilmGrain.value);
       document.getElementById('valGrain').textContent = (v * 100).toFixed(1) + '%';
@@ -2360,6 +2898,11 @@
 
       recCtx.globalAlpha = 1.0;
       recCtx.drawImage(src, 0, 0, recW, recH);
+      if (isEditorialVisible && editorialOverlayAlpha > 0.005) {
+        recCtx.globalAlpha = editorialOverlayAlpha;
+        recCtx.drawImage(editorialCanvas, 0, 0, recW, recH);
+        recCtx.globalAlpha = 1.0;
+      }
 
       let veilAlpha = 0;
       let cardAlpha = 0;
@@ -2482,6 +3025,8 @@
         smoothFov = s0.fov;
         smoothBokehMult = s0.bokehMult ?? 1.0;
         smoothRoll = 0;
+        activeSegmentIdx = 0;
+        activeTransition = null;
         updateChapterUI(0.0, true);
         if (seamlessBuffer) {
           startAudioLoop(useFilmRitual ? 1.8 : 0.9);
@@ -2546,7 +3091,7 @@
       if (idx !== activeChapterIdx && chapters[idx]) {
         activeChapterIdx = idx;
         const c = chapters[idx];
-        chapterAudioEnergy = THREE.MathUtils.clamp(c.audioEnergy ?? 1.0, 0.55, 1.25);
+        chapterAudioEnergy = THREE.MathUtils.clamp(c.audioEnergy ?? 1.0, 0.20, 1.25);
         const nextData = {
           act: c.act || `ACT ${String(idx + 1).padStart(2, '0')} / ${String(chapters.length).padStart(2, '0')}`,
           title: c.title || '',
@@ -2705,6 +3250,20 @@
         }
 
         const st = sampleNarrative(progress);
+
+        // v3.0 电影剪辑段边界检测：触发慢叠化 (Slow Dissolve) 或呼吸黑场 (Breath Cut)
+        let snappedOnCut = false;
+        if (st.segIdx !== activeSegmentIdx) {
+          const enteredSeg = narrativeSegments[st.segIdx];
+          if (st.segIdx > activeSegmentIdx && enteredSeg && enteredSeg.entryCutType !== 'none' && modeSelect.value === 'narrative') {
+            captureOutgoingFrameForTransition(enteredSeg.entryCutType, enteredSeg.entryCutDur);
+            snappedOnCut = true;
+          } else if (Math.abs(st.segIdx - activeSegmentIdx) >= 1 && getEffectiveCameraMode() !== 'continuous_oner') {
+            snappedOnCut = true;
+          }
+          activeSegmentIdx = st.segIdx;
+        }
+
         const mouseWeight = isRecording ? 0.0 : 1.0;
         const edgeCalm = smoothstep(0.01, 0.05, progress) * (1.0 - smoothstep(0.968, 0.985, progress));
 
@@ -2719,16 +3278,30 @@
           st.look.z
         );
 
-        const dampRate = progress > 0.96 ? 10.5 : 7.2;
-        const lerpAlpha = 1.0 - Math.exp(-dt * dampRate);
-        smoothCam.lerp(tmpCam, lerpAlpha);
-        smoothLook.lerp(tmpLook, lerpAlpha);
-        smoothLightTarget.lerp(st.look, 1.0 - Math.exp(-dt * 4.5));
+        if (snappedOnCut) {
+          smoothCam.copy(tmpCam);
+          smoothLook.copy(tmpLook);
+          smoothLightTarget.copy(st.look);
+          smoothRoll = 0;
+          smoothFov = st.fov;
+          smoothFocusZ = st.focusZ;
+          smoothBokehMult = st.bokehMult;
+        } else {
+          const dampRate = progress > 0.96 ? 10.5 : 7.2;
+          const lerpAlpha = 1.0 - Math.exp(-dt * dampRate);
+          smoothCam.lerp(tmpCam, lerpAlpha);
+          smoothLook.lerp(tmpLook, lerpAlpha);
+          smoothLightTarget.lerp(st.look, 1.0 - Math.exp(-dt * 4.5));
 
-        const graceBank = parseFloat(uiGraceBank.value);
-        const tanX = Number.isFinite(st.tangent.x) ? st.tangent.x : 0;
-        const targetRoll = THREE.MathUtils.clamp(-tanX * 0.10 * graceBank, -0.085, 0.085) * edgeCalm;
-        smoothRoll += (targetRoll - smoothRoll) * (1.0 - Math.exp(-dt * 4.2));
+          const graceBank = parseFloat(uiGraceBank.value);
+          const tanX = Number.isFinite(st.tangent.x) ? st.tangent.x : 0;
+          const targetRoll = THREE.MathUtils.clamp(-tanX * 0.10 * graceBank, -0.085, 0.085) * edgeCalm;
+          smoothRoll += (targetRoll - smoothRoll) * (1.0 - Math.exp(-dt * 4.2));
+
+          smoothFov += (st.fov - smoothFov) * (1.0 - Math.exp(-dt * 4.2));
+          smoothFocusZ += (st.focusZ - smoothFocusZ) * (1.0 - Math.exp(-dt * 4.0));
+          smoothBokehMult += (st.bokehMult - smoothBokehMult) * (1.0 - Math.exp(-dt * 4.0));
+        }
 
         camera.position.copy(smoothCam);
         lookMatrix.lookAt(smoothCam, smoothLook, worldUp);
@@ -2736,24 +3309,30 @@
         qRoll.setFromAxisAngle(localForwardAxis, smoothRoll);
         camera.quaternion.copy(qBase).multiply(qRoll);
 
-        smoothFov += (st.fov - smoothFov) * (1.0 - Math.exp(-dt * 4.2));
         if (Math.abs(camera.fov - smoothFov) > 0.015) {
           camera.fov = smoothFov;
           camera.updateProjectionMatrix();
         }
-
-        smoothFocusZ += (st.focusZ - smoothFocusZ) * (1.0 - Math.exp(-dt * 4.0));
-        smoothBokehMult += (st.bokehMult - smoothBokehMult) * (1.0 - Math.exp(-dt * 4.0));
       }
 
       const maxBokeh = parseFloat(uiBokeh.value) * smoothBokehMult;
       const focusDimMax = parseFloat(uiFocusDim.value);
+      const focusPoolMax = parseFloat(uiFocusPool.value);
       const dofActive = modeSelect.value === 'director'
         ? 1.0
         : smoothstep(0.025, 0.085, progress) * (1.0 - smoothstep(0.968, 0.985, progress));
 
+      // v3.0 物理掠射光微角巡扫（±9° 极慢呼吸偏转，呈现湿壁画灰泥与油画厚涂质感）
+      const rakeYaw = uiRakingLight.checked ? Math.sin(elapsed * 0.42) * 0.16 * dofActive : 0.0;
+      const curKeyDir = baseKeyLightDir.clone().applyAxisAngle(worldUp, rakeYaw);
+      if (uiRakingLight.checked) {
+        curKeyDir.y += Math.cos(elapsed * 0.31) * 0.05 * dofActive;
+      }
+      curKeyDir.normalize();
+
       layers.forEach((L) => {
         const dz = smoothCam.z - L.mesh.position.z;
+        L.mat.uniforms.uKeyLightDir.value.copy(curKeyDir);
         L.mat.uniforms.uSpotPos.value.set(smoothCam.x - 1.1, smoothCam.y + 2.0, smoothCam.z + 1.2);
         L.mat.uniforms.uSpotTarget.value.copy(smoothLightTarget);
 
@@ -2768,23 +3347,31 @@
 
         const dimAmt = Math.min(1.0, focusErr / 3.2) * focusDimMax * dofActive;
         L.mat.uniforms.uFocusDim.value = 1.0 - dimAmt;
+        L.mat.uniforms.uFocusPoolStrength.value = focusPoolMax * dofActive;
       });
+
+      // v3.0 3D 大师隐形结构解构线渐绘更新
+      updateAnalyticalOverlays(progress);
 
       if (dustPoints) {
         dustPoints.rotation.y = Math.sin(elapsed * 0.04) * 0.02;
         dustPoints.position.y = Math.sin(elapsed * 0.12) * 0.03;
       }
 
-      // v2.4 章节动态声场呼吸（仅在非片头片尾静音过渡期间温和调制）
+      // v3.0 章节动态声场呼吸 + 静默留白幕展厅空间残响
       if (audioEnabled && audioCtx && audioFilter && audioGain && recordPhase !== 'intro' && recordPhase !== 'outro') {
-        smoothAudioEnergy += (chapterAudioEnergy - smoothAudioEnergy) * (1.0 - Math.exp(-dt * 1.8));
+        smoothAudioEnergy += (chapterAudioEnergy - smoothAudioEnergy) * (1.0 - Math.exp(-dt * 1.6));
         const baseVol = parseFloat(uiAudioVol.value);
         const targetGain = THREE.MathUtils.clamp(baseVol * smoothAudioEnergy, 0.001, 1.0);
         const targetFreq = smoothAudioEnergy < 0.95
-          ? THREE.MathUtils.lerp(4200, 18000, THREE.MathUtils.clamp((smoothAudioEnergy - 0.55) / 0.40, 0, 1))
+          ? THREE.MathUtils.lerp(2400, 18000, THREE.MathUtils.clamp((smoothAudioEnergy - 0.25) / 0.70, 0, 1))
           : 18000;
-        audioGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.25);
-        audioFilter.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.35);
+        audioGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.28);
+        audioFilter.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.38);
+        if (roomToneGain) {
+          const rtTarget = uiRoomTone.checked ? (0.28 + (1.0 - Math.min(1.0, smoothAudioEnergy)) * 0.55) : 0.0;
+          roomToneGain.gain.setTargetAtTime(rtTarget, audioCtx.currentTime, 0.45);
+        }
       }
 
       const pct = Math.round(progress * 100);
@@ -2793,7 +3380,69 @@
       updateChapterUI(progress);
       stepCaptionTransition(dt);
 
-      composer.render();
+      // v3.0 渲染主画面 + 电影剪辑层（双画框对照 / 慢叠化 / 呼吸黑场）
+      const activeDiptych = findActiveDiptych(progress);
+      if (activeDiptych) {
+        const dipAlpha = renderCuratorialDiptych(activeDiptych, progress, elapsed);
+        if (dipAlpha < 0.995) {
+          applyCameraAndLayersForPose(smoothCam, smoothLook, smoothFov, smoothFocusZ, smoothBokehMult, dofActive, elapsed);
+          composer.render();
+        }
+        isEditorialVisible = dipAlpha > 0.004;
+        editorialOverlayAlpha = dipAlpha;
+        editorialCanvas.style.display = isEditorialVisible ? 'block' : 'none';
+        editorialCanvas.style.opacity = dipAlpha.toFixed(4);
+      } else {
+        composer.render();
+
+        if (activeTransition) {
+          activeTransition.timer += dt;
+          const k = Math.min(1.0, activeTransition.timer / activeTransition.duration);
+          const W = renderer.domElement.width;
+          const H = renderer.domElement.height;
+          if (editorialCanvas.width !== W || editorialCanvas.height !== H) {
+            editorialCanvas.width = W;
+            editorialCanvas.height = H;
+          }
+
+          if (activeTransition.type === 'dissolve') {
+            editorialCtx.clearRect(0, 0, W, H);
+            editorialCtx.drawImage(prevFrameCanvas, 0, 0, W, H);
+            editorialOverlayAlpha = 1.0 - smoothstep(0.0, 1.0, k);
+            isEditorialVisible = editorialOverlayAlpha > 0.005;
+            editorialCanvas.style.display = isEditorialVisible ? 'block' : 'none';
+            editorialCanvas.style.opacity = editorialOverlayAlpha.toFixed(4);
+          } else if (activeTransition.type === 'breath_cut') {
+            editorialCtx.clearRect(0, 0, W, H);
+            if (k < 0.5) {
+              const dip = smoothstep(0.0, 0.5, k);
+              editorialCtx.drawImage(prevFrameCanvas, 0, 0, W, H);
+              editorialCtx.fillStyle = `rgba(6, 5, 4, ${(dip * 0.96).toFixed(4)})`;
+              editorialCtx.fillRect(0, 0, W, H);
+              editorialOverlayAlpha = 1.0;
+            } else {
+              const lift = 1.0 - smoothstep(0.5, 1.0, k);
+              editorialCtx.fillStyle = `rgba(6, 5, 4, ${(lift * 0.96).toFixed(4)})`;
+              editorialCtx.fillRect(0, 0, W, H);
+              editorialOverlayAlpha = 1.0;
+            }
+            isEditorialVisible = true;
+            editorialCanvas.style.display = 'block';
+            editorialCanvas.style.opacity = '1';
+          }
+
+          if (k >= 1.0) {
+            activeTransition = null;
+            isEditorialVisible = false;
+            editorialOverlayAlpha = 0.0;
+            editorialCanvas.style.display = 'none';
+          }
+        } else if (isEditorialVisible) {
+          isEditorialVisible = false;
+          editorialOverlayAlpha = 0.0;
+          editorialCanvas.style.display = 'none';
+        }
+      }
 
       if (isRecording) {
         compositeRecordFrame();

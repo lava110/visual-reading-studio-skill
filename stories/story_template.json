@@ -4,23 +4,24 @@
     "title": "画作中文主标题",
     "subtitle": "Artwork Original Title",
     "artist": "Artist Name",
-    "year": "1830",
-    "medium": "oil_impasto",
-    "archetype": "forward_surge",
-    "aspect": 1.25,
+    "year": "1511",
+    "medium": "fresco",
+    "archetype": "center_pyramid",
+    "cameraMode": "editorial_montage",
+    "aspect": 1.48,
     "assetBase": "./new_group_painting_assets/",
     "camRefZ": 7.2,
     "refHeight": 4.0,
     "baseFov": 31.5,
     "defaultPace": 0.03,
-    "exposure": 1.06,
+    "exposure": 1.05,
     "autoKeyWhite": false
   },
   "audio": {
     "src": "bgm.mp3",
+    "musicProfile": "renaissance_polyphony",
     "volume": 0.5,
-    "crossfadeSec": 2.5,
-    "musicProfile": "renaissance_polyphony"
+    "crossfadeSec": 2.5
   },
   "environment": {
     "backgroundColor": "#070504",
@@ -28,26 +29,30 @@
     "domeMid": "#130e09",
     "domeBottom": "#050403",
     "fogColor": "#18110b",
-    "fogDensity": 0.02,
+    "fogDensity": 0.018,
     "keyLightDir": [
-      -0.65,
-      0.7,
-      0.58
+      -0.55,
+      0.72,
+      0.65
     ],
+    "rakingLight": true,
     "focusDim": 0.18,
+    "focusPool": 0.75,
+    "focusPoolRadius": 1.45,
+    "focusPoolDesat": 0.24,
+    "alphaChoke": 0.24,
     "filmGrain": 0.022,
-    "vignette": 0.32,
-    "bloomStrength": 0.12,
-    "bloomRadius": 0.72,
+    "vignette": 0.3,
+    "bloomStrength": 0.1,
+    "bloomRadius": 0.7,
     "bloomThreshold": 0.88,
     "dust": {
       "enabled": true,
-      "count": 220,
+      "count": 200,
       "color": "#f4d59c",
-      "size": 0.028,
-      "opacity": 0.28
-    },
-    "alphaChoke": 0.18
+      "size": 0.026,
+      "opacity": 0.24
+    }
   },
   "layers": [
     {
@@ -55,7 +60,7 @@
       "files": [
         "L1_foreground_cluster.png"
       ],
-      "z": 1.6,
+      "z": 1.5,
       "isBg": false,
       "curve": 0.0,
       "padding": 1.0,
@@ -67,9 +72,9 @@
     {
       "id": "L2",
       "files": [
-        "L2_flank_cluster.png"
+        "L2_midfront_cluster.png"
       ],
-      "z": 0.6,
+      "z": 0.55,
       "isBg": false,
       "curve": 0.0,
       "padding": 1.0,
@@ -81,7 +86,7 @@
     {
       "id": "L3",
       "files": [
-        "L3_hero_with_props.png"
+        "L3_center_heroes.png"
       ],
       "z": -0.45,
       "isBg": false,
@@ -95,9 +100,9 @@
     {
       "id": "L4",
       "files": [
-        "L4_crowd_wall_props.png"
+        "L4_outer_scholars.png"
       ],
-      "z": -1.65,
+      "z": -1.55,
       "isBg": false,
       "curve": 0.05,
       "padding": 1.0,
@@ -109,12 +114,116 @@
     {
       "id": "L5",
       "files": [
-        "L5_environment_bg.jpg"
+        "L5_architecture_bg.jpg"
       ],
       "z": -4.2,
       "isBg": true,
       "curve": 0.14,
       "padding": 1.55
+    }
+  ],
+  "analyticalOverlays": [
+    {
+      "id": "perspective_vanishing_skeleton",
+      "tStart": 0.03,
+      "tEnd": 0.15,
+      "space": "painting",
+      "z": -0.42,
+      "color": "#ebd094",
+      "opacity": 0.52,
+      "elements": [
+        {
+          "type": "line",
+          "from": [
+            0.08,
+            0.14
+          ],
+          "to": [
+            0.5,
+            0.48
+          ]
+        },
+        {
+          "type": "line",
+          "from": [
+            0.92,
+            0.14
+          ],
+          "to": [
+            0.5,
+            0.48
+          ]
+        },
+        {
+          "type": "line",
+          "from": [
+            0.1,
+            0.86
+          ],
+          "to": [
+            0.5,
+            0.48
+          ]
+        },
+        {
+          "type": "line",
+          "from": [
+            0.9,
+            0.86
+          ],
+          "to": [
+            0.5,
+            0.48
+          ]
+        },
+        {
+          "type": "point",
+          "pos": [
+            0.5,
+            0.48
+          ],
+          "radius": 0.018
+        }
+      ]
+    }
+  ],
+  "diptychs": [
+    {
+      "id": "philosophical_gesture_contrast",
+      "tStart": 0.44,
+      "tEnd": 0.56,
+      "left": {
+        "cam": [
+          -0.32,
+          0.14,
+          2.05
+        ],
+        "look": [
+          -0.26,
+          0.12,
+          -0.45
+        ],
+        "focusZ": -0.45,
+        "fov": 25.8,
+        "bokehMult": 1.15,
+        "label": "柏拉图 · 仰指理念苍穹"
+      },
+      "right": {
+        "cam": [
+          0.32,
+          0.14,
+          2.05
+        ],
+        "look": [
+          0.26,
+          0.12,
+          -0.45
+        ],
+        "focusZ": -0.45,
+        "fov": 25.8,
+        "bokehMult": 1.15,
+        "label": "亚里士多德 · 掌抚大地经验"
+      }
     }
   ],
   "chapters": [
@@ -123,50 +232,50 @@
       "short": "01 序幕",
       "tStart": 0.0,
       "tJump": 0.0,
+      "audioEnergy": 0.88,
       "act": "ACT 01 / 05",
-      "title": "时代之幕 · 群像的起势",
-      "desc": "画家以严密而充满张力的明暗结构统摄全场，在光影交错间铺开历史剧场的序章。",
-      "audioEnergy": 0.85
+      "title": "秩序圣殿 · 隐秘的几何法则",
+      "desc": "宏伟穹顶将所有建筑线条引向画幅深处，在庄严对称的石质空间里，思想的盛宴就此启幕。"
     },
     {
       "id": 2,
-      "short": "02 呼应",
-      "tStart": 0.2,
-      "tJump": 0.28,
+      "short": "02 群贤",
+      "tStart": 0.18,
+      "tJump": 0.22,
+      "audioEnergy": 0.98,
       "act": "ACT 02 / 05",
-      "title": "目光交汇 · 隐秘的情感纽带",
-      "desc": "一低一高两位人物以色彩与视线彼此呼应，在喧嚣人潮中织出无声而炽热的命运羁绊。",
-      "audioEnergy": 0.95
+      "title": "学派争鸣 · 跨越时空的对话",
+      "desc": "先贤们三五成群，或伏案疾书，或俯身推演，在手势与目光的交锋间织出璀璨的理性星图。"
     },
     {
       "id": 3,
-      "short": "03 画眼",
-      "tStart": 0.45,
-      "tJump": 0.52,
+      "short": "03 对照",
+      "tStart": 0.42,
+      "tJump": 0.47,
+      "audioEnergy": 1.12,
       "act": "ACT 03 / 05",
-      "title": "风暴核心 · 精神的化身",
-      "desc": "画作真正的主角伫立于光影中心，厚涂笔触勾勒出坚定的神情与高举的象征之物。",
-      "audioEnergy": 1.12
+      "title": "天与地 · 两种哲思的永恒交汇",
+      "desc": "一人指向看不见的理念苍穹，一人掌心向下安抚可触的尘世经验——西方思想史的两极在此定格。"
     },
     {
       "id": 4,
-      "short": "04 群像",
-      "tStart": 0.7,
-      "tJump": 0.76,
+      "short": "04 凝视",
+      "tStart": 0.62,
+      "tJump": 0.68,
+      "audioEnergy": 0.3,
       "act": "ACT 04 / 05",
-      "title": "奔涌人潮 · 历史与远景的对照",
-      "desc": "斜向挥舞的器物与人群汇成不可阻挡的洪流，远处薄雾中的建筑为这一刻写下时代注脚。",
-      "audioEnergy": 1.05
+      "title": "画外之眼 · 创作者的静默回望",
+      "desc": "在喧嚣的人群边缘，唯一望向画外的青年静静凝视着数百年后的观者，留下跨越时空的注脚。"
     },
     {
       "id": 5,
       "short": "05 终幕",
-      "tStart": 0.9,
+      "tStart": 0.86,
       "tJump": 0.985,
+      "audioEnergy": 0.82,
       "act": "ACT 05 / 05",
-      "title": "永恒定格 · 重归传世真迹",
-      "desc": "喧嚣与呐喊最终沉淀为画布上不朽的色彩与笔锋，留予观者长久的凝望与回味。",
-      "audioEnergy": 0.78
+      "title": "永恒殿堂 · 重归传世湿壁画",
+      "desc": "所有争辩与微光最终重归墙面温润的灰泥肌理，成为人类理性黄金时代不朽的视觉丰碑。"
     }
   ],
   "shots": [
@@ -188,87 +297,175 @@
       "bokehMult": 1.0,
       "composition": "center_monumental",
       "elevation": "水平正视",
-      "intent": "1:1原画全景建立，确立整体构图与光影秩序"
+      "intent": "1:1原画全景建立，配合3D透视灭点解构线渐绘浮现"
     },
     {
-      "t": 0.28,
+      "t": 0.16,
       "cam": [
-        0.42,
-        -0.18,
+        0.0,
+        0.05,
+        5.8
+      ],
+      "look": [
+        0.0,
+        0.08,
+        -0.45
+      ],
+      "focusZ": -0.45,
+      "fov": 30.8,
+      "speed": 0.36,
+      "bokehMult": 1.0,
+      "composition": "center_monumental",
+      "elevation": "水平微推",
+      "intent": "顺建筑对称轴缓推，完成几何秩序引入"
+    },
+    {
+      "t": 0.2,
+      "cam": [
+        -1.25,
+        -0.35,
+        3.1
+      ],
+      "look": [
+        -1.05,
+        -0.42,
+        0.55
+      ],
+      "focusZ": 0.55,
+      "fov": 27.5,
+      "speed": 0.34,
+      "bokehMult": 1.1,
+      "cutType": "dissolve",
+      "cutDuration": 1.5,
+      "composition": "foreground_framing",
+      "elevation": "微俯纵观",
+      "intent": "慢叠化切入左翼学派，借前景人物压角展现师徒互动"
+    },
+    {
+      "t": 0.39,
+      "cam": [
+        -0.95,
+        -0.28,
         2.85
       ],
       "look": [
-        0.22,
-        -0.08,
-        0.6
+        -0.82,
+        -0.32,
+        0.55
       ],
-      "focusZ": 0.6,
-      "fov": 27.5,
+      "focusZ": 0.55,
+      "fov": 27.2,
       "speed": 0.34,
-      "bokehMult": 1.15,
+      "bokehMult": 1.1,
       "composition": "foreground_framing",
-      "elevation": "微仰平视",
-      "intent": "前景人物左下压角虚化，中景人物居右三分线实焦，背景主角成柔和散景呼应，避让左下展签"
+      "elevation": "微俯缓移",
+      "intent": "左翼群像局部短距慢移，聚焦手势与书卷"
     },
     {
-      "t": 0.48,
+      "t": 0.43,
       "cam": [
-        -0.08,
-        -0.25,
+        0.0,
+        0.12,
         2.35
       ],
       "look": [
         0.0,
         0.12,
-        0.6
+        -0.45
       ],
-      "focusZ": 0.6,
+      "focusZ": -0.45,
       "fov": 26.5,
-      "speed": 0.28,
-      "bokehMult": 1.1,
-      "composition": "isolated_closeup",
+      "speed": 0.26,
+      "bokehMult": 1.15,
+      "cutType": "breath_cut",
+      "cutDuration": 0.7,
+      "composition": "center_monumental",
       "elevation": "语义微仰",
-      "intent": "同机位静态拉焦起势：先对焦前景过渡层，准备切入绝对主角"
+      "intent": "0.7秒呼吸黑场后切入中心双哲人并自然过渡至双画框手势对照"
     },
     {
-      "t": 0.56,
+      "t": 0.59,
       "cam": [
-        -0.08,
-        -0.25,
-        2.35
+        0.0,
+        0.14,
+        2.15
       ],
       "look": [
         0.0,
-        0.22,
+        0.12,
         -0.45
       ],
       "focusZ": -0.45,
       "fov": 26.2,
-      "speed": 0.26,
+      "speed": 0.28,
       "bokehMult": 1.15,
       "composition": "isolated_closeup",
       "elevation": "语义微仰",
-      "intent": "静态拉焦落于绝对主角面部与手势，非焦点层压暗，独立慢镜凝视"
+      "intent": "双画框收束回中心双主角合镜，凝视二人并肩步伐"
     },
     {
-      "t": 0.76,
+      "t": 0.64,
       "cam": [
-        0.55,
-        0.24,
-        1.75
+        1.85,
+        -0.25,
+        2.4
       ],
       "look": [
-        -0.25,
-        0.15,
-        -1.65
+        1.92,
+        -0.22,
+        -0.45
       ],
-      "focusZ": -1.65,
-      "fov": 31.0,
-      "speed": 0.42,
+      "focusZ": -0.45,
+      "fov": 25.8,
+      "speed": 0.26,
+      "bokehMult": 1.25,
+      "cutType": "dissolve",
+      "cutDuration": 1.6,
+      "composition": "thirds_offset",
+      "elevation": "平等凝视",
+      "intent": "慢叠化直切最右侧画外青年，靠同层柔边聚光池与3秒静默留白完成心理聚焦"
+    },
+    {
+      "t": 0.82,
+      "cam": [
+        1.82,
+        -0.24,
+        2.18
+      ],
+      "look": [
+        1.92,
+        -0.22,
+        -0.45
+      ],
+      "focusZ": -0.45,
+      "fov": 25.6,
+      "speed": 0.25,
+      "bokehMult": 1.25,
+      "composition": "isolated_closeup",
+      "elevation": "平等凝视",
+      "intent": "极慢微推直视眼神，音乐退入厅堂残响"
+    },
+    {
+      "t": 0.87,
+      "cam": [
+        0.0,
+        0.04,
+        5.4
+      ],
+      "look": [
+        0.0,
+        0.02,
+        0.0
+      ],
+      "focusZ": 0.0,
+      "fov": 31.2,
+      "speed": 0.36,
       "bokehMult": 1.0,
-      "composition": "diagonal_dynamic",
-      "elevation": "微俯纵观",
-      "intent": "顺武器与动作对角线掠过群像，带出远景环境与历史氛围"
+      "cutType": "dissolve",
+      "cutDuration": 1.5,
+      "composition": "center_monumental",
+      "elevation": "水平拉回",
+      "intent": "慢叠化回全景拉出，重见湿壁画宏阔全貌"
     },
     {
       "t": 0.985,
@@ -288,7 +485,7 @@
       "bokehMult": 1.0,
       "composition": "center_monumental",
       "elevation": "绝对平视",
-      "intent": "退出画框之外，平视归位原画"
+      "intent": "平视归位原画"
     },
     {
       "t": 1.0,
@@ -308,7 +505,7 @@
       "bokehMult": 1.0,
       "composition": "center_monumental",
       "elevation": "绝对平视",
-      "intent": "终幕定格，衔接音画同步渐弱"
+      "intent": "终幕定格，衔接片尾音画同步渐弱"
     }
   ]
 }
