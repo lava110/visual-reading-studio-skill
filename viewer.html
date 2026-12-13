@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>视觉化阅读 · 展陈级 3D 叙事电影读画引擎 v3.0</title>
+  <title>视觉化阅读 · 展陈级 3D 叙事多机位电影读画引擎 v3.1</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -472,7 +472,7 @@
 
     <div id="placard">
       <div id="placardTitle" class="placard-title">加载中…</div>
-      <div id="placardMeta" class="placard-meta">Visual Reading Engine v3.0</div>
+      <div id="placardMeta" class="placard-meta">Visual Reading Engine v3.1</div>
     </div>
 
     <div id="captionBox">
@@ -523,8 +523,19 @@
     </div>
 
     <div class="group">
-      <label>镜头焦段视角 (FOV) <span id="valDirFov">31.5°</span></label>
-      <input id="dirFov" type="range" min="20" max="48" step="0.2" value="31.5" />
+      <label>物理摄影机系统 (Camera Rig)</label>
+      <select id="dirRig">
+        <option value="crane_jib">大型升降摇臂（Crane Jib · 宏阔顺滑）</option>
+        <option value="dolly_track">轨道滑轨机（Dolly Track · 水平平移检阅群像）</option>
+        <option value="steadicam">斯坦尼康稳定器（Steadicam · 步入画境呼吸漂移）</option>
+        <option value="macro_probe">微距探针镜头（Macro Probe · 14°~21° 笔触浮雕）</option>
+        <option value="tripod_lock">三脚架固定定镜（Tripod Lock · 绝对静止凝视）</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label>镜头焦段视角 (FOV · 微距低至14°) <span id="valDirFov">31.5°</span></label>
+      <input id="dirFov" type="range" min="14" max="48" step="0.2" value="31.5" />
     </div>
 
     <div class="group">
@@ -546,8 +557,9 @@
       <label>进入本帧的电影转场（剪辑/混合模式生效）</label>
       <select id="dirCutType">
         <option value="none">连续平滑运镜（无剪辑）</option>
-        <option value="dissolve">慢叠化切入（Slow Dissolve · 1.5s）</option>
-        <option value="breath_cut">呼吸黑场气口（Breath Cut · 0.7s）</option>
+        <option value="hard_cut">干净硬切（Hard Cut · 跨器材/跨景别跳切）</option>
+        <option value="dissolve">真动态双机叠化（Live Dissolve · 1.4s）</option>
+        <option value="breath_cut">呼吸黑场气口（Breath Cut · 0.75s）</option>
       </select>
     </div>
 
@@ -571,7 +583,7 @@
 
   <!-- v2.3 展陈美学与录制控制台（已彻底移除 3D 话剧舞台前框/侧幕/光柱） -->
   <div id="panel" class="side-panel collapsed">
-    <h3>视觉化阅读 · 电影读画控制台 v3.0</h3>
+    <h3>视觉化阅读 · 电影读画控制台 v3.1</h3>
     <div id="statusText" class="status">正在读取剧本配置…</div>
 
     <button id="btnPickFiles" class="panel-btn dashed">选择文件（JSON / 图层 / 配乐 多选）</button>
@@ -852,6 +864,7 @@
       uniform float uFocusPoolRadius;
       uniform float uFocusPoolDesat;
       uniform float uMediumType; // 0=oil_impasto, 1=wood_panel, 2=fresco
+      uniform float uReliefBoost;
       uniform float uFogDensity;
       uniform vec3 uFogColor;
       uniform vec3 uKeyLightDir;
@@ -927,7 +940,7 @@
         }
 
         float sharp = 1.0 - smoothstep(0.001, 0.011, uBlur);
-        float bumpScale = uMediumType < 0.5 ? 0.72 : (uMediumType < 1.5 ? 0.52 : 0.42);
+        float bumpScale = (uMediumType < 0.5 ? 0.72 : (uMediumType < 1.5 ? 0.52 : 0.42)) * uReliefBoost;
         float eps = 0.0016;
         float hL = luma(sampleLayer(vUv - vec2(eps, 0.0)).rgb);
         float hR = luma(sampleLayer(vUv + vec2(eps, 0.0)).rgb);
@@ -944,7 +957,7 @@
         float sheenMask = uMediumType < 0.5
           ? smoothstep(0.24, 0.84, pixLum)
           : (uMediumType < 1.5 ? smoothstep(0.32, 0.88, pixLum) : 0.35);
-        float specStrength = uMediumType < 0.5 ? 0.18 : (uMediumType < 1.5 ? 0.095 : 0.048);
+        float specStrength = (uMediumType < 0.5 ? 0.18 : (uMediumType < 1.5 ? 0.095 : 0.048)) * (0.65 + 0.35 * uReliefBoost);
         float keySpec = pow(max(dot(N, Hkey), 0.0), specExp) * specStrength * sheenMask * sharp;
 
         vec3 Lvec = uSpotPos - vWorldPos;
@@ -1234,6 +1247,32 @@
     let activeTransition = null;
     let editorialOverlayAlpha = 0.0;
     let isEditorialVisible = false;
+    let diptychActiveAlpha = 0.0;
+    let captionSilenceTimer = 0.0;
+    let lastSampledState = null;
+
+    // v3.1 五套物理摄影机运动与光学特征库
+    const RIG_PRESETS = {
+      dolly_track:  { label: '滑轨', rollScale: 0.00, driftAmt: 0.00, bokehBoost: 1.00, reliefBoost: 1.00, mouseScale: 0.35, dampMult: 1.25 },
+      steadicam:    { label: '斯坦尼康', rollScale: 0.75, driftAmt: 1.00, bokehBoost: 1.05, reliefBoost: 1.02, mouseScale: 1.00, dampMult: 0.88 },
+      macro_probe:  { label: '微距', rollScale: 0.00, driftAmt: 0.12, bokehBoost: 1.52, reliefBoost: 1.48, mouseScale: 0.18, dampMult: 0.72 },
+      tripod_lock:  { label: '定镜', rollScale: 0.00, driftAmt: 0.00, bokehBoost: 1.15, reliefBoost: 1.12, mouseScale: 0.00, dampMult: 1.65 },
+      crane_jib:    { label: '摇臂', rollScale: 0.48, driftAmt: 0.14, bokehBoost: 0.96, reliefBoost: 1.00, mouseScale: 0.75, dampMult: 0.84 }
+    };
+
+    function getRigPreset(rigName) {
+      return RIG_PRESETS[rigName] || RIG_PRESETS.crane_jib;
+    }
+
+    function computeSteadicamDrift(elapsed, driftAmt, edgeCalm) {
+      if (driftAmt <= 0.001 || edgeCalm <= 0.001) return { dx: 0, dy: 0, dRoll: 0 };
+      const k = driftAmt * edgeCalm;
+      return {
+        dx: (Math.sin(elapsed * 0.72) * 0.022 + Math.sin(elapsed * 1.48 + 1.1) * 0.009) * k,
+        dy: (Math.cos(elapsed * 0.58 + 0.4) * 0.018 + Math.sin(elapsed * 1.26) * 0.007) * k,
+        dRoll: Math.sin(elapsed * 0.64 + 0.7) * 0.012 * k
+      };
+    }
 
     let progress = 0.0;
     let targetProgress = 0.0;
@@ -1636,7 +1675,7 @@
 
       for (let i = 1; i < shots.length; i++) {
         const ct = shots[i].cutType;
-        if (allowCuts && i < shots.length - 1 && (ct === 'dissolve' || ct === 'breath_cut')) {
+        if (allowCuts && i < shots.length - 1 && (ct === 'hard_cut' || ct === 'dissolve' || ct === 'breath_cut')) {
           const segShots = shots.slice(segStart, i);
           narrativeSegments.push({
             startIdx: segStart,
@@ -1644,7 +1683,7 @@
             tStart: segShots[0].t,
             tEnd: shots[i].t,
             entryCutType: segStart === 0 ? 'none' : (shots[segStart].cutType || 'none'),
-            entryCutDur: shots[segStart].cutDuration ?? (shots[segStart].cutType === 'breath_cut' ? 0.7 : 1.5),
+            entryCutDur: shots[segStart].cutDuration ?? (shots[segStart].cutType === 'breath_cut' ? 0.75 : (shots[segStart].cutType === 'hard_cut' ? 0.0 : 1.4)),
             shots: segShots,
             camCurve: segShots.length >= 2 ? buildCurveFromShots(segShots, 'cam') : null,
             lookCurve: segShots.length >= 2 ? buildCurveFromShots(segShots, 'look') : null
@@ -1659,7 +1698,7 @@
         tStart: tailShots[0].t,
         tEnd: 1.0,
         entryCutType: segStart === 0 ? 'none' : (shots[segStart].cutType || 'none'),
-        entryCutDur: shots[segStart].cutDuration ?? (shots[segStart].cutType === 'breath_cut' ? 0.7 : 1.5),
+        entryCutDur: shots[segStart].cutDuration ?? (shots[segStart].cutType === 'breath_cut' ? 0.75 : (shots[segStart].cutType === 'hard_cut' ? 0.0 : 1.4)),
         shots: tailShots,
         camCurve: tailShots.length >= 2 ? buildCurveFromShots(tailShots, 'cam') : null,
         lookCurve: tailShots.length >= 2 ? buildCurveFromShots(tailShots, 'look') : null
@@ -1758,6 +1797,7 @@
             uFocusPoolRadius: { value: env.focusPoolRadius ?? 1.45 },
             uFocusPoolDesat: { value: env.focusPoolDesat ?? 0.24 },
             uMediumType: { value: medCode },
+            uReliefBoost: { value: 1.0 },
             uFogDensity: { value: fogDensity },
             uFogColor: { value: fogColor.clone() },
             uKeyLightDir: { value: keyLightVec.clone() },
@@ -1892,16 +1932,11 @@
       refreshStatus();
     }
 
-    function sampleNarrative(p) {
-      const clamped = Math.min(1, Math.max(0, p));
-      let segIdx = 0;
-      for (let k = narrativeSegments.length - 1; k >= 0; k--) {
-        if (clamped >= narrativeSegments[k].tStart - 1e-6) { segIdx = k; break; }
-      }
-      const seg = narrativeSegments[segIdx];
+    function sampleSegmentAt(seg, p, segIdx) {
       if (!seg) {
         return {
           segIdx: 0,
+          rig: 'crane_jib',
           cam: new THREE.Vector3(0, 0, 7.2),
           look: new THREE.Vector3(0, 0, 0),
           tangent: new THREE.Vector3(0, 0, -1),
@@ -1914,44 +1949,102 @@
 
       if (n === 1) {
         const s0 = shots[0];
+        const rig = s0.rig || 'crane_jib';
         const segSpan = Math.max(0.0001, seg.tEnd - seg.tStart);
-        const frac = THREE.MathUtils.clamp((clamped - seg.tStart) / segSpan, 0, 1);
+        const frac = THREE.MathUtils.clamp((p - seg.tStart) / segSpan, 0, 1.35);
         const cam = new THREE.Vector3(...s0.cam);
         const look = new THREE.Vector3(...s0.look);
         const dir = new THREE.Vector3().subVectors(look, cam);
-        cam.addScaledVector(dir, frac * 0.045);
+        // 三脚架定镜保持绝对纹丝不动；微距/滑轨/摇臂补克制微推
+        const pushScale = rig === 'tripod_lock' ? 0.0 : (rig === 'macro_probe' ? 0.032 : 0.045);
+        cam.addScaledVector(dir, frac * pushScale);
         return {
           segIdx,
+          rig,
           cam,
           look,
           tangent: new THREE.Vector3(0, 0, -1),
           focusZ: s0.focusZ,
-          fov: s0.fov - frac * 0.5,
+          fov: s0.fov - frac * (rig === 'tripod_lock' ? 0.0 : 0.42),
           speed: s0.speed ?? 0.36,
           bokehMult: s0.bokehMult ?? 1.0
         };
       }
 
+      // 允许动态叠化时 p 轻微超出段尾，沿末段速度平滑延展，避免叠化过程中A机突然刹停
+      const segMinT = shots[0].t;
+      const segMaxT = shots[n - 1].t;
+      if (p > segMaxT && segMaxT > segMinT) {
+        const tailEnd = seg.camCurve.getPoint(1.0);
+        const tailTan = seg.camCurve.getTangent(1.0);
+        const tailLook = seg.lookCurve.getPoint(1.0);
+        const sLast = shots[n - 1];
+        const extra = Math.min(0.035, p - segMaxT);
+        const rig = sLast.rig || 'crane_jib';
+        const driftScale = rig === 'tripod_lock' ? 0.0 : 1.6;
+        return {
+          segIdx,
+          rig,
+          cam: tailEnd.clone().addScaledVector(tailTan, extra * driftScale),
+          look: tailLook.clone(),
+          tangent: tailTan,
+          focusZ: sLast.focusZ,
+          fov: sLast.fov,
+          speed: sLast.speed ?? 0.36,
+          bokehMult: sLast.bokehMult ?? 1.0
+        };
+      }
+
       let i = 0;
       for (; i < n - 2; i++) {
-        if (clamped <= shots[i + 1].t) break;
+        if (p <= shots[i + 1].t) break;
       }
       const s0 = shots[i], s1 = shots[i + 1];
       const span = Math.max(0.0001, s1.t - s0.t);
-      const rawLocal = THREE.MathUtils.clamp((clamped - s0.t) / span, 0, 1);
+      const rawLocal = THREE.MathUtils.clamp((p - s0.t) / span, 0, 1);
       const smoothLocal = rawLocal * rawLocal * (3 - 2 * rawLocal);
       const u = THREE.MathUtils.clamp((i + rawLocal) / (n - 1), 0, 1);
+      const rig = rawLocal < 0.85 ? (s0.rig || s1.rig || 'crane_jib') : (s1.rig || s0.rig || 'crane_jib');
+
+      const camPt = seg.camCurve.getPoint(u);
+      const lookPt = seg.lookCurve.getPoint(u);
+      // 轨道滑轨机强制收平垂直抖动，呈现真实实拍轨道平移手感
+      if (rig === 'dolly_track') {
+        camPt.y = THREE.MathUtils.lerp(s0.cam[1], s1.cam[1], smoothLocal);
+        lookPt.y = THREE.MathUtils.lerp(s0.look[1], s1.look[1], smoothLocal);
+      }
 
       return {
         segIdx,
-        cam: seg.camCurve.getPoint(u),
-        look: seg.lookCurve.getPoint(u),
+        rig,
+        cam: camPt,
+        look: lookPt,
         tangent: seg.camCurve.getTangent(u),
         focusZ: THREE.MathUtils.lerp(s0.focusZ, s1.focusZ, smoothLocal),
         fov: THREE.MathUtils.lerp(s0.fov, s1.fov, smoothLocal),
         speed: THREE.MathUtils.lerp(s0.speed ?? 0.4, s1.speed ?? 0.4, smoothLocal),
         bokehMult: THREE.MathUtils.lerp(s0.bokehMult ?? 1.0, s1.bokehMult ?? 1.0, smoothLocal)
       };
+    }
+
+    function sampleNarrative(p) {
+      const clamped = Math.min(1, Math.max(0, p));
+      let segIdx = 0;
+      for (let k = narrativeSegments.length - 1; k >= 0; k--) {
+        if (clamped >= narrativeSegments[k].tStart - 1e-6) { segIdx = k; break; }
+      }
+      return sampleSegmentAt(narrativeSegments[segIdx], clamped, segIdx);
+    }
+
+    function isApproachingCut(p) {
+      if (getEffectiveCameraMode() === 'continuous_oner') return false;
+      for (let k = 1; k < narrativeSegments.length; k++) {
+        const seg = narrativeSegments[k];
+        if (seg.entryCutType === 'none') continue;
+        const delta = seg.tStart - p;
+        if (delta > 0.0002 && delta < 0.0085) return true;
+      }
+      return false;
     }
 
     function findActiveDiptych(p) {
@@ -1964,23 +2057,24 @@
       return null;
     }
 
-    function captureOutgoingFrameForTransition(cutType, duration) {
-      const src = renderer.domElement;
-      if (prevFrameCanvas.width !== src.width || prevFrameCanvas.height !== src.height) {
-        prevFrameCanvas.width = src.width;
-        prevFrameCanvas.height = src.height;
-      }
-      prevFrameCtx.drawImage(src, 0, 0);
+    function startLiveTransition(cutType, duration, outSegIdx, outT, outPace) {
       activeTransition = {
         type: cutType,
         timer: 0,
-        duration: Math.max(0.35, duration || (cutType === 'breath_cut' ? 0.7 : 1.5))
+        duration: Math.max(0.35, duration || (cutType === 'breath_cut' ? 0.75 : 1.4)),
+        outSegIdx,
+        outT,
+        outPace: Math.max(0.004, outPace || 0.012)
       };
     }
 
-    function applyCameraAndLayersForPose(camPos, lookPos, fovVal, focusZVal, bokehMultVal, dofActiveVal, elapsed) {
+    function applyCameraAndLayersForPose(camPos, lookPos, fovVal, focusZVal, bokehMultVal, dofActiveVal, elapsed, rollVal = 0.0, reliefBoostVal = 1.0) {
       camera.position.copy(camPos);
-      camera.lookAt(lookPos);
+      lookMatrix.lookAt(camPos, lookPos, worldUp);
+      qBase.setFromRotationMatrix(lookMatrix);
+      qRoll.setFromAxisAngle(localForwardAxis, rollVal);
+      camera.quaternion.copy(qBase).multiply(qRoll);
+
       if (Math.abs(camera.fov - fovVal) > 0.015) {
         camera.fov = fovVal;
         camera.updateProjectionMatrix();
@@ -1988,7 +2082,8 @@
       const maxBokeh = parseFloat(uiBokeh.value) * bokehMultVal;
       const focusDimMax = parseFloat(uiFocusDim.value);
       const focusPoolMax = parseFloat(uiFocusPool.value);
-      const rakeAngle = uiRakingLight.checked ? Math.sin(elapsed * 0.42) * 0.16 * dofActiveVal : 0.0;
+      const rakeAmp = 0.16 * (0.85 + 0.25 * reliefBoostVal);
+      const rakeAngle = uiRakingLight.checked ? Math.sin(elapsed * 0.42) * rakeAmp * dofActiveVal : 0.0;
       const curKeyDir = baseKeyLightDir.clone().applyAxisAngle(worldUp, rakeAngle);
       if (uiRakingLight.checked) {
         curKeyDir.y += Math.cos(elapsed * 0.31) * 0.05 * dofActiveVal;
@@ -1998,6 +2093,7 @@
       layers.forEach((L) => {
         const dz = camPos.z - L.mesh.position.z;
         L.mat.uniforms.uKeyLightDir.value.copy(curKeyDir);
+        L.mat.uniforms.uReliefBoost.value = reliefBoostVal;
         L.mat.uniforms.uSpotPos.value.set(camPos.x - 1.1, camPos.y + 2.0, camPos.z + 1.2);
         L.mat.uniforms.uSpotTarget.value.copy(lookPos);
         if (!L.def.isBg) {
@@ -2005,17 +2101,81 @@
           L.mat.uniforms.uNearFade.value = smoothstep(nfMin, nfMax, dz);
         }
         const focusErr = Math.abs(L.mesh.position.z - focusZVal);
-        L.mat.uniforms.uBlur.value = Math.min(0.024, (focusErr / 3.4) * maxBokeh) * dofActiveVal;
+        L.mat.uniforms.uBlur.value = Math.min(0.026, (focusErr / 3.4) * maxBokeh) * dofActiveVal;
         const dimAmt = Math.min(1.0, focusErr / 3.2) * focusDimMax * dofActiveVal;
         L.mat.uniforms.uFocusDim.value = 1.0 - dimAmt;
         L.mat.uniforms.uFocusPoolStrength.value = focusPoolMax * dofActiveVal;
       });
     }
 
+    // v3.1 UV 精确微观特写计算器 + 零重叠守卫（彻底杜绝双屏复制同一人群）
+    function resolveDiptychSide(side) {
+      const camRefZ = storyConfig?.artwork?.camRefZ ?? 7.20;
+      const refH = storyConfig?.artwork?.refHeight ?? 4.0;
+      if (Array.isArray(side.uv) && side.uv.length >= 2) {
+        const z = side.z ?? side.focusZ ?? -0.45;
+        const boxH = THREE.MathUtils.clamp(side.boxH ?? 0.20, 0.11, 0.34);
+        const fov = THREE.MathUtils.clamp(side.fov ?? 19.5, 14.0, 26.0);
+        const look = paintingUvToWorld(side.uv[0], side.uv[1], z);
+        const fullH = refH * Math.max(0.15, (camRefZ - z) / camRefZ);
+        const visH = fullH * boxH;
+        const dist = (visH * 0.5) / Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
+        const cam = new THREE.Vector3(look.x + (side.offsetX ?? 0), look.y + (side.offsetY ?? 0), z + dist);
+        return {
+          cam, look, fov, focusZ: side.focusZ ?? z,
+          bokehMult: side.bokehMult ?? 1.48,
+          label: side.label || '',
+          z, dist, visH
+        };
+      }
+      const cam = new THREE.Vector3(...(side.cam || [0, 0, 2.2]));
+      const look = new THREE.Vector3(...(side.look || [0, 0, -0.45]));
+      const fov = THREE.MathUtils.clamp(side.fov ?? 22.0, 14.0, 28.0);
+      const dist = Math.max(0.6, Math.abs(cam.z - look.z));
+      const visH = 2.0 * dist * Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
+      return {
+        cam, look, fov, focusZ: side.focusZ ?? look.z,
+        bokehMult: side.bokehMult ?? 1.35,
+        label: side.label || '',
+        z: look.z, dist, visH
+      };
+    }
+
+    function enforceDiptychZeroOverlap(L, R, halfAspect) {
+      const computeOverlap = () => {
+        const lW = L.visH * halfAspect;
+        const rW = R.visH * halfAspect;
+        const lMin = L.look.x - lW * 0.5, lMax = L.look.x + lW * 0.5;
+        const rMin = R.look.x - rW * 0.5, rMax = R.look.x + rW * 0.5;
+        const inter = Math.max(0, Math.min(lMax, rMax) - Math.max(lMin, rMin));
+        return inter / Math.max(0.001, Math.min(lW, rW));
+      };
+
+      // 若左右中心 X 几乎重合（如配置失误），温和向两侧拉开最小辨识间距
+      if (Math.abs(R.look.x - L.look.x) < 0.14) {
+        const midX = (L.look.x + R.look.x) * 0.5;
+        L.look.x = midX - 0.12; L.cam.x = L.look.x;
+        R.look.x = midX + 0.12; R.cam.x = R.look.x;
+      }
+
+      // 零重叠守卫：若左右视野重叠率 > 15%，自动收紧焦段推近微观细节直至重叠 <= 12%
+      let guard = 0;
+      while (computeOverlap() > 0.15 && guard < 12) {
+        guard++;
+        [L, R].forEach((S) => {
+          S.fov = Math.max(14.0, S.fov * 0.90);
+          S.dist = Math.max(0.55, S.dist * 0.90);
+          S.cam.z = S.look.z + S.dist;
+          S.visH = 2.0 * S.dist * Math.tan(THREE.MathUtils.degToRad(S.fov * 0.5));
+        });
+      }
+    }
+
+    // v3.1 问答式渐进微观双屏（左屏先独停"提问题" -> 推开分屏，右屏浮现"给答案"）
     function renderCuratorialDiptych(d, p, elapsed) {
       const span = Math.max(0.001, d.tEnd - d.tStart);
-      const fadeT = Math.min(0.014, span * 0.22);
-      const mixAlpha = smoothstep(d.tStart, d.tStart + fadeT, p) * (1.0 - smoothstep(d.tEnd - fadeT, d.tEnd, p));
+      const uDip = THREE.MathUtils.clamp((p - d.tStart) / span, 0, 1);
+      const mixAlpha = smoothstep(0.0, 0.08, uDip) * (1.0 - smoothstep(0.88, 1.0, uDip));
       if (mixAlpha <= 0.004) return 0;
 
       const W = renderer.domElement.width;
@@ -2026,51 +2186,74 @@
       }
 
       const halfW = Math.floor(W * 0.5);
-      const frac = ((p - d.tStart) / span) - 0.5;
+      const halfAspect = (stageW * 0.5) / Math.max(1, stageH);
+      const fullAspect = stageW / Math.max(1, stageH);
+
+      const L = resolveDiptychSide(d.left);
+      const R = resolveDiptychSide(d.right);
+      enforceDiptychZeroOverlap(L, R, halfAspect);
+
+      // Staggered Question-Answer 分屏进度：0.00~0.22 左屏全屏独停提问，0.22~0.42 优雅推开右屏作答
+      const staggered = d.staggered !== false;
+      const splitProg = staggered ? smoothstep(0.20, 0.42, uDip) : 1.0;
+      const rightReveal = staggered ? smoothstep(0.24, 0.46, uDip) : 1.0;
+      const pushFrac = (uDip - 0.5) * 0.05;
 
       const prevVis = overlayGroups.map(og => og.group.visible);
       overlayGroups.forEach(og => { og.group.visible = false; });
 
       const savedAspect = camera.aspect;
-      camera.aspect = (stageW * 0.5) / Math.max(1, stageH);
-      camera.updateProjectionMatrix();
-
-      // 左画框
-      const lCam = new THREE.Vector3(...d.left.cam);
-      const lLook = new THREE.Vector3(...d.left.look);
-      lCam.addScaledVector(new THREE.Vector3().subVectors(lLook, lCam), frac * 0.06);
-      applyCameraAndLayersForPose(lCam, lLook, d.left.fov ?? 26.5, d.left.focusZ ?? 0, d.left.bokehMult ?? 1.15, 1.0, elapsed);
-      composer.render();
-      editorialCtx.clearRect(0, 0, W, H);
-      editorialCtx.drawImage(renderer.domElement, 0, 0, W, H, 0, 0, halfW, H);
-
-      // 右画框
-      const rCam = new THREE.Vector3(...d.right.cam);
-      const rLook = new THREE.Vector3(...d.right.look);
-      rCam.addScaledVector(new THREE.Vector3().subVectors(rLook, rCam), frac * 0.06);
-      applyCameraAndLayersForPose(rCam, rLook, d.right.fov ?? 26.5, d.right.focusZ ?? 0, d.right.bokehMult ?? 1.15, 1.0, elapsed);
-      composer.render();
-      editorialCtx.drawImage(renderer.domElement, 0, 0, W, H, halfW, 0, W - halfW, H);
-
-      // 极细双画框暗缝与暖金发丝线
       const scale = H / 720;
-      const gapW = Math.max(3, Math.round(4 * scale));
-      editorialCtx.fillStyle = '#060504';
-      editorialCtx.fillRect(halfW - Math.floor(gapW / 2), 0, gapW, H);
-      editorialCtx.fillStyle = 'rgba(216, 178, 114, 0.36)';
-      editorialCtx.fillRect(halfW, Math.round(28 * scale), Math.max(1, Math.round(1 * scale)), H - Math.round(56 * scale));
+      editorialCtx.clearRect(0, 0, W, H);
 
-      // 双画框极简策展小铭牌
+      const leftW = Math.max(halfW, Math.round(THREE.MathUtils.lerp(W, halfW, splitProg)));
+      const rightW = W - leftW;
+
+      // 1. 渲染左画框（从全屏优雅收束至左半屏，微距强浮雕感）
+      const lAspect = (leftW / W) * fullAspect;
+      camera.aspect = Math.max(0.3, lAspect);
+      camera.updateProjectionMatrix();
+      const lCam = L.cam.clone().addScaledVector(new THREE.Vector3().subVectors(L.look, L.cam), pushFrac);
+      applyCameraAndLayersForPose(lCam, L.look, L.fov, L.focusZ, L.bokehMult, 1.0, elapsed, 0.0, 1.42);
+      composer.render();
+      editorialCtx.drawImage(renderer.domElement, 0, 0, W, H, 0, 0, leftW, H);
+
+      // 2. 渲染右画框（随推开进度优雅显现作答）
+      if (rightW >= 4 && rightReveal > 0.01) {
+        const rAspect = Math.max(0.3, (rightW / W) * fullAspect);
+        camera.aspect = rAspect;
+        camera.updateProjectionMatrix();
+        const rCam = R.cam.clone().addScaledVector(new THREE.Vector3().subVectors(R.look, R.cam), pushFrac);
+        applyCameraAndLayersForPose(rCam, R.look, R.fov, R.focusZ, R.bokehMult, 1.0, elapsed, 0.0, 1.42);
+        composer.render();
+
+        editorialCtx.save();
+        editorialCtx.fillStyle = '#060504';
+        editorialCtx.fillRect(leftW, 0, rightW, H);
+        editorialCtx.globalAlpha = rightReveal;
+        editorialCtx.drawImage(renderer.domElement, 0, 0, W, H, leftW, 0, rightW, H);
+        editorialCtx.restore();
+
+        // 极细暗缝与暖金发丝中线
+        const gapW = Math.max(3, Math.round(4 * scale));
+        editorialCtx.fillStyle = '#060504';
+        editorialCtx.fillRect(leftW - Math.floor(gapW / 2), 0, gapW, H);
+        editorialCtx.fillStyle = `rgba(216, 178, 114, ${(0.42 * splitProg).toFixed(3)})`;
+        editorialCtx.fillRect(leftW, Math.round(28 * scale), Math.max(1, Math.round(1 * scale)), H - Math.round(56 * scale));
+      }
+
+      // 3. 双画框顶部极简策展小铭牌（常驻左上铭牌已自动隐去，零文字撞车）
       if (uiCaptions.checked) {
         editorialCtx.save();
         editorialCtx.textBaseline = 'top';
-        editorialCtx.font = `500 ${12.5 * scale}px ${SANS_FONT_STACK}`;
-        editorialCtx.fillStyle = 'rgba(245, 236, 220, 0.88)';
-        if (d.left.label) {
-          drawCleanShadowText(editorialCtx, d.left.label, halfW * 0.5, 26 * scale, 1.6 * scale, scale, true);
+        editorialCtx.font = `500 ${13 * scale}px ${SANS_FONT_STACK}`;
+        editorialCtx.fillStyle = 'rgba(246, 238, 224, 0.92)';
+        if (L.label) {
+          drawCleanShadowText(editorialCtx, L.label, leftW * 0.5, 26 * scale, 1.8 * scale, scale, true);
         }
-        if (d.right.label) {
-          drawCleanShadowText(editorialCtx, d.right.label, halfW + (W - halfW) * 0.5, 26 * scale, 1.6 * scale, scale, true);
+        if (R.label && rightW > 120 && rightReveal > 0.15) {
+          editorialCtx.globalAlpha = rightReveal;
+          drawCleanShadowText(editorialCtx, R.label, leftW + rightW * 0.5, 26 * scale, 1.8 * scale, scale, true);
         }
         editorialCtx.restore();
       }
@@ -2092,6 +2275,7 @@
     const uiDirBokehMult = document.getElementById('dirBokehMult');
     const uiDirShotSpeed = document.getElementById('dirShotSpeed');
     const uiDirCutType = document.getElementById('dirCutType');
+    const uiDirRig = document.getElementById('dirRig');
 
     const dirCamPos = new THREE.Vector3(0, 0, 7.2);
     const dirLookTarget = new THREE.Vector3(0, 0, 0);
@@ -2121,8 +2305,9 @@
         const opt = document.createElement('option');
         opt.value = String(idx);
         const chapTag = findChapterNameForT(s.t);
-        const cutTag = s.cutType === 'dissolve' ? ' ✦叠化' : (s.cutType === 'breath_cut' ? ' ◐气口' : '');
-        opt.textContent = `#${String(idx + 1).padStart(2, '0')} [t=${s.t.toFixed(3)}] ${chapTag}${cutTag}`;
+        const cutTag = s.cutType === 'hard_cut' ? ' ⚡硬切' : (s.cutType === 'dissolve' ? ' ✦叠化' : (s.cutType === 'breath_cut' ? ' ◐气口' : ''));
+        const rigLabel = s.rig ? ` [${getRigPreset(s.rig).label}]` : '';
+        opt.textContent = `#${String(idx + 1).padStart(2, '0')} [t=${s.t.toFixed(3)}] ${chapTag}${rigLabel}${cutTag}`;
         shotSelect.appendChild(opt);
       });
       const safeIdx = Math.min(Math.max(0, prevIdx), Math.max(0, (storyConfig.shots || []).length - 1));
@@ -2164,6 +2349,7 @@
       uiDirShotSpeed.value = (s.speed ?? 0.40).toFixed(2);
       document.getElementById('valDirSpeed').textContent = (s.speed ?? 0.40).toFixed(2);
       uiDirCutType.value = s.cutType || 'none';
+      uiDirRig.value = s.rig || 'crane_jib';
 
       progress = s.t;
       targetProgress = s.t;
@@ -2252,12 +2438,13 @@
       s.fov = Math.round(dirFov * 10) / 10;
       s.bokehMult = Math.round(dirBokehMult * 100) / 100;
       s.speed = Math.round(parseFloat(uiDirShotSpeed.value) * 100) / 100;
+      s.rig = uiDirRig.value;
       if (uiDirCutType.value === 'none') {
         delete s.cutType;
         delete s.cutDuration;
       } else {
         s.cutType = uiDirCutType.value;
-        s.cutDuration = uiDirCutType.value === 'breath_cut' ? 0.7 : 1.5;
+        s.cutDuration = uiDirCutType.value === 'breath_cut' ? 0.75 : (uiDirCutType.value === 'hard_cut' ? 0.0 : 1.4);
       }
       rebuildSplinesFromConfig();
       shotSelect.value = String(idx);
@@ -2277,9 +2464,14 @@
         look: roundVec3(dirLookTarget),
         focusZ: Math.round(dirFocusZ * 100) / 100,
         fov: Math.round(dirFov * 10) / 10,
+        rig: uiDirRig.value,
         bokehMult: Math.round(dirBokehMult * 100) / 100,
         speed: Math.round(parseFloat(uiDirShotSpeed.value) * 100) / 100
       };
+      if (uiDirCutType.value !== 'none') {
+        newShot.cutType = uiDirCutType.value;
+        newShot.cutDuration = uiDirCutType.value === 'breath_cut' ? 0.75 : (uiDirCutType.value === 'hard_cut' ? 0.0 : 1.4);
+      }
       shots.splice(idx + 1, 0, newShot);
       rebuildSplinesFromConfig();
       shotSelect.value = String(idx + 1);
@@ -2330,7 +2522,11 @@
         if (captionCacheDirty || captionCanvas.width !== outW || captionCanvas.height !== outH) {
           rebuildCaptionCache(outW, outH);
         }
-        snapCtx.drawImage(placardCanvas, 0, 0);
+        if (diptychActiveAlpha < 0.98) {
+          snapCtx.globalAlpha = 1.0 - diptychActiveAlpha;
+          snapCtx.drawImage(placardCanvas, 0, 0);
+          snapCtx.globalAlpha = 1.0;
+        }
         snapCtx.drawImage(captionCanvas, 0, 0);
       }
 
@@ -2926,8 +3122,11 @@
         if (captionCacheDirty || captionCanvas.width !== recW || captionCanvas.height !== recH) {
           rebuildCaptionCache(recW, recH);
         }
-        recCtx.globalAlpha = hudFadeMultiplier;
-        recCtx.drawImage(placardCanvas, 0, 0);
+        const placardAlpha = hudFadeMultiplier * (1.0 - diptychActiveAlpha);
+        if (placardAlpha > 0.01) {
+          recCtx.globalAlpha = placardAlpha;
+          recCtx.drawImage(placardCanvas, 0, 0);
+        }
 
         const capAlpha = captionFadeAlpha * hudFadeMultiplier;
         if (capAlpha > 0.01) {
@@ -2996,6 +3195,496 @@
     }
 
     btnRecord.onclick = () => {
+      if (isRecording) {
+        stopRecordingNow();
+        return;
+      }
+
+      if (modeSelect.value === 'director') exitDirectorMode(true);
+
+      autoStopAtCycleEnd = uiRecordFull.checked;
+      useFilmRitual = uiRecordRitual.checked;
+      ritualTimer = 0;
+      outroAudioFaded = false;
+
+      if (autoStopAtCycleEnd && storyConfig?.shots?.length) {
+        modeSelect.value = 'narrative';
+        isPlaying = true;
+        btnPlayPause.textContent = '暂停';
+        progress = 0.0;
+        targetProgress = 0.0;
+        activeChapterIdx = -1;
+        pendingChapter = null;
+        captionFadeAlpha = 1.0;
+        const s0 = storyConfig.shots[0];
+        smoothCam.set(...s0.cam);
+        smoothLook.set(...s0.look);
+        smoothLightTarget.set(...s0.look);
+        smoothFocusZ = s0.focusZ;
+        smoothFov = s0.fov;
+        smoothBokehMult = s0.bokehMult ?? 1.0;
+        smoothRoll = 0;
+        activeSegmentIdx = 0;
+        activeTransition = null;
+        captionSilenceTimer = 0.0;
+        diptychActiveAlpha = 0.0;
+        updateChapterUI(0.0, true);
+        if (seamlessBuffer) {
+          startAudioLoop(useFilmRitual ? 1.8 : 0.9);
+        }
+        recordPhase = useFilmRitual ? 'intro' : 'main';
+      } else {
+        recordPhase = 'main';
+      }
+
+      composer.render();
+      compositeRecordFrame();
+
+      const videoStream = recordCanvas.captureStream(30);
+      const tracks = [...videoStream.getVideoTracks()];
+      const hasAudio = !!(audioEnabled && audioDestNode);
+      if (hasAudio) {
+        tracks.push(...audioDestNode.stream.getAudioTracks());
+      }
+      const combined = new MediaStream(tracks);
+
+      const preferMp4 = formatSelect.value === 'mp4';
+      const picked = pickRecorderFormat(preferMp4, hasAudio);
+      activeRecExt = picked.ext;
+
+      const recOpts = { videoBitsPerSecond: 12_000_000 };
+      if (picked.mimeType) recOpts.mimeType = picked.mimeType;
+
+      try {
+        recorder = new MediaRecorder(combined, recOpts);
+      } catch (_) {
+        activeRecExt = 'webm';
+        recorder = new MediaRecorder(combined, { videoBitsPerSecond: 12_000_000 });
+      }
+
+      chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      recorder.onerror = (e) => {
+        statusText.textContent = '❌ 录制异常：' + (e.error?.message || '编码器中断');
+        stopRecordingNow();
+      };
+      recorder.onstop = () => {
+        const blobType = activeRecExt === 'mp4' ? 'video/mp4' : 'video/webm';
+        const blob = new Blob(chunks, { type: blobType });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${storyConfig?.artwork?.id || 'visual_reading'}_exhibition.${activeRecExt}`;
+        a.click();
+      };
+
+      recorder.start(1000);
+      isRecording = true;
+      btnRecord.textContent = recordPhase === 'intro' ? '录制片头中 · 点击提前保存' : '录制中 0% · 点击提前保存';
+      btnRecord.classList.add('recording');
+    };
+
+    function updateChapterUI(p, immediate = false) {
+      const chapters = storyConfig.chapters || [];
+      let idx = 0;
+      for (let i = chapters.length - 1; i >= 0; i--) {
+        if (p >= chapters[i].tStart) { idx = i; break; }
+      }
+      if (idx !== activeChapterIdx && chapters[idx]) {
+        activeChapterIdx = idx;
+        const c = chapters[idx];
+        chapterAudioEnergy = THREE.MathUtils.clamp(c.audioEnergy ?? 1.0, 0.20, 1.25);
+        const nextData = {
+          act: c.act || `ACT ${String(idx + 1).padStart(2, '0')} / ${String(chapters.length).padStart(2, '0')}`,
+          title: c.title || '',
+          desc: c.desc || ''
+        };
+        chapButtons.forEach((b, j) => b.classList.toggle('active', j === idx));
+
+        if (immediate || !burnedChapter.title) {
+          burnedChapter = nextData;
+          pendingChapter = null;
+          captionFadeAlpha = 1.0;
+          captionCacheDirty = true;
+          capAct.textContent = nextData.act;
+          capTitle.textContent = nextData.title;
+          capDesc.textContent = nextData.desc;
+          captionBox.style.opacity = '1';
+          captionBox.style.transform = 'translateY(0px)';
+        } else {
+          pendingChapter = nextData;
+        }
+      }
+    }
+
+    function stepCaptionTransition(dt) {
+      const preFadeForCut = (modeSelect.value === 'narrative' && isApproachingCut(progress));
+
+      if (captionSilenceTimer > 0) {
+        captionSilenceTimer = Math.max(0, captionSilenceTimer - dt);
+        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 5.2);
+        if (captionFadeAlpha <= 0.01 && pendingChapter) {
+          burnedChapter = pendingChapter;
+          pendingChapter = null;
+          captionCacheDirty = true;
+          capAct.textContent = burnedChapter.act;
+          capTitle.textContent = burnedChapter.title;
+          capDesc.textContent = burnedChapter.desc;
+        }
+      } else if (pendingChapter) {
+        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 4.2);
+        if (captionFadeAlpha <= 0.01) {
+          burnedChapter = pendingChapter;
+          pendingChapter = null;
+          captionCacheDirty = true;
+          capAct.textContent = burnedChapter.act;
+          capTitle.textContent = burnedChapter.title;
+          capDesc.textContent = burnedChapter.desc;
+        }
+      } else if (preFadeForCut) {
+        // L-Cut 提前退字：切镜前 0.35s 柔和淡出旧展签，避免与切镜同步“翻PPT”
+        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 3.2);
+      } else if (captionFadeAlpha < 1.0) {
+        captionFadeAlpha = Math.min(1.0, captionFadeAlpha + dt * 2.1);
+      }
+
+      if (uiCaptions.checked) {
+        const liftY = (1.0 - captionFadeAlpha) * 6.0;
+        captionBox.style.opacity = captionFadeAlpha.toFixed(3);
+        captionBox.style.transform = `translateY(${liftY.toFixed(2)}px)`;
+        placard.style.opacity = (1.0 - diptychActiveAlpha).toFixed(3);
+      }
+    }
+
+    // ==================== 零抖动液态叙事主循环 ====================
+    const clock = new THREE.Clock();
+    const lookMatrix = new THREE.Matrix4();
+    const qBase = new THREE.Quaternion();
+    const qRoll = new THREE.Quaternion();
+    const localForwardAxis = new THREE.Vector3(0, 0, -1);
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const smoothCam = new THREE.Vector3(0, 0, 7.2);
+    const smoothLook = new THREE.Vector3(0, 0, 0);
+    const smoothLightTarget = new THREE.Vector3(0, 0, 0);
+    const tmpCam = new THREE.Vector3();
+    const tmpLook = new THREE.Vector3();
+
+    let smoothRoll = 0;
+    let smoothFov = 31.5;
+    let smoothFocusZ = 0.0;
+    let smoothBokehMult = 1.0;
+
+    function smoothstep(a, b, x) {
+      const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return k * k * (3 - 2 * k);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!storyConfig || !camCurve) return;
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+      filmFinishPass.uniforms.uTime.value = elapsed;
+
+      mouse.x += (mouse.tx - mouse.x) * 0.04;
+      mouse.y += (mouse.ty - mouse.y) * 0.04;
+
+      if (modeSelect.value === 'director') {
+        const fine = (keys['ShiftLeft'] || keys['ShiftRight']) ? 0.35 : 1.0;
+        const moveSpd = 2.2 * fine * dt;
+        const forward = new THREE.Vector3().subVectors(dirLookTarget, dirCamPos);
+        forward.y = 0;
+        if (forward.lengthSq() > 0.0001) forward.normalize();
+        const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
+
+        let moved = false;
+        if (keys['KeyW'] || keys['ArrowUp']) { dirCamPos.addScaledVector(forward, moveSpd); moved = true; }
+        if (keys['KeyS'] || keys['ArrowDown']) { dirCamPos.addScaledVector(forward, -moveSpd); moved = true; }
+        if (keys['KeyD'] || keys['ArrowRight']) { dirCamPos.addScaledVector(right, moveSpd); moved = true; }
+        if (keys['KeyA'] || keys['ArrowLeft']) { dirCamPos.addScaledVector(right, -moveSpd); moved = true; }
+        if (keys['KeyE']) { dirCamPos.y += moveSpd * 0.85; moved = true; }
+        if (keys['KeyQ']) { dirCamPos.y -= moveSpd * 0.85; moved = true; }
+
+        if (moved) applyAnglesToDirLook();
+
+        const alpha = 1.0 - Math.exp(-dt * 14.0);
+        smoothCam.lerp(dirCamPos, alpha);
+        smoothLook.lerp(dirLookTarget, alpha);
+        smoothLightTarget.lerp(dirLookTarget, alpha);
+        smoothRoll += (0 - smoothRoll) * alpha;
+        smoothFov += (dirFov - smoothFov) * alpha;
+        smoothFocusZ += (dirFocusZ - smoothFocusZ) * alpha;
+        smoothBokehMult += (dirBokehMult - smoothBokehMult) * alpha;
+
+        camera.position.copy(smoothCam);
+        camera.lookAt(smoothLook);
+        if (Math.abs(camera.fov - smoothFov) > 0.015) {
+          camera.fov = smoothFov;
+          camera.updateProjectionMatrix();
+        }
+
+        dirCoordReadout.innerHTML =
+          `cam: [${dirCamPos.x.toFixed(2)}, ${dirCamPos.y.toFixed(2)}, ${dirCamPos.z.toFixed(2)}]<br/>` +
+          `look: [${dirLookTarget.x.toFixed(2)}, ${dirLookTarget.y.toFixed(2)}, ${dirLookTarget.z.toFixed(2)}]`;
+      } else {
+        const sampleNow = sampleNarrative(progress);
+
+        if (isRecording && recordPhase === 'intro') {
+          ritualTimer += dt;
+          progress = 0.0;
+          targetProgress = 0.0;
+          if (ritualTimer >= INTRO_DUR) {
+            recordPhase = 'main';
+            ritualTimer = 0;
+          }
+        } else if (isRecording && recordPhase === 'outro') {
+          ritualTimer += dt;
+          progress = 1.0;
+          targetProgress = 1.0;
+          if (!outroAudioFaded && ritualTimer >= OUTRO_HOLD) {
+            outroAudioFaded = true;
+            rampAudioToSilence(OUTRO_DUR - OUTRO_HOLD - 0.1);
+          }
+        } else if (modeSelect.value === 'narrative') {
+          if (isPlaying) {
+            const basePace = storyConfig.artwork.defaultPace ?? 0.030;
+            const pace = parseFloat(uiSpeed.value) * basePace;
+            const nextP = progress + dt * pace * sampleNow.speed;
+            if (isRecording && autoStopAtCycleEnd && nextP >= 1.0) {
+              progress = 1.0;
+              targetProgress = 1.0;
+              if (useFilmRitual) {
+                recordPhase = 'outro';
+                ritualTimer = 0;
+              } else {
+                ritualTimer += dt;
+              }
+            } else {
+              progress = nextP % 1.0;
+              targetProgress = progress;
+            }
+          }
+        } else {
+          progress += (targetProgress - progress) * 0.07;
+        }
+
+        const st = sampleNarrative(progress);
+        const rigPreset = getRigPreset(st.rig);
+
+        // v3.1 电影剪辑段边界检测：支持干净硬切 / 真动态双机叠化 / 呼吸黑场 + L-Cut 错位展签呼吸
+        let snappedOnCut = false;
+        if (st.segIdx !== activeSegmentIdx) {
+          const prevSegIdx = activeSegmentIdx;
+          const enteredSeg = narrativeSegments[st.segIdx];
+          if (st.segIdx > prevSegIdx && enteredSeg && enteredSeg.entryCutType !== 'none' && modeSelect.value === 'narrative') {
+            if (enteredSeg.entryCutType === 'hard_cut') {
+              activeTransition = null;
+              captionSilenceTimer = 0.58;
+              snappedOnCut = true;
+            } else {
+              const outBasePace = storyConfig.artwork.defaultPace ?? 0.030;
+              const outPace = parseFloat(uiSpeed.value) * outBasePace * (lastSampledState?.speed ?? 0.36);
+              const outT = narrativeSegments[prevSegIdx]?.tEnd ?? progress;
+              startLiveTransition(enteredSeg.entryCutType, enteredSeg.entryCutDur, prevSegIdx, outT, outPace);
+              captionSilenceTimer = enteredSeg.entryCutType === 'breath_cut' ? 0.65 : 0.48;
+              snappedOnCut = true;
+            }
+          } else if (Math.abs(st.segIdx - prevSegIdx) >= 1 && getEffectiveCameraMode() !== 'continuous_oner') {
+            snappedOnCut = true;
+          }
+          activeSegmentIdx = st.segIdx;
+        }
+        lastSampledState = st;
+
+        const mouseWeight = (isRecording ? 0.0 : 1.0) * rigPreset.mouseScale;
+        const edgeCalm = smoothstep(0.01, 0.05, progress) * (1.0 - smoothstep(0.968, 0.985, progress));
+        const drift = computeSteadicamDrift(elapsed, rigPreset.driftAmt, edgeCalm);
+
+        tmpCam.set(
+          st.cam.x + drift.dx + mouse.x * 0.08 * edgeCalm * mouseWeight,
+          st.cam.y + drift.dy + mouse.y * 0.05 * edgeCalm * mouseWeight,
+          st.cam.z
+        );
+        tmpLook.set(
+          st.look.x + drift.dx * 0.4 + mouse.x * 0.14 * edgeCalm * mouseWeight,
+          st.look.y + drift.dy * 0.4 + mouse.y * 0.10 * edgeCalm * mouseWeight,
+          st.look.z
+        );
+
+        const targetBokehMult = st.bokehMult * rigPreset.bokehBoost;
+        if (snappedOnCut) {
+          smoothCam.copy(tmpCam);
+          smoothLook.copy(tmpLook);
+          smoothLightTarget.copy(st.look);
+          smoothRoll = drift.dRoll;
+          smoothFov = st.fov;
+          smoothFocusZ = st.focusZ;
+          smoothBokehMult = targetBokehMult;
+        } else {
+          const dampRate = (progress > 0.96 ? 10.5 : 7.2) * rigPreset.dampMult;
+          const lerpAlpha = 1.0 - Math.exp(-dt * dampRate);
+          smoothCam.lerp(tmpCam, lerpAlpha);
+          smoothLook.lerp(tmpLook, lerpAlpha);
+          smoothLightTarget.lerp(st.look, 1.0 - Math.exp(-dt * 4.5));
+
+          const graceBank = parseFloat(uiGraceBank.value);
+          const tanX = Number.isFinite(st.tangent.x) ? st.tangent.x : 0;
+          const targetRoll = (THREE.MathUtils.clamp(-tanX * 0.10 * graceBank * rigPreset.rollScale, -0.085, 0.085) + drift.dRoll) * edgeCalm;
+          smoothRoll += (targetRoll - smoothRoll) * (1.0 - Math.exp(-dt * 4.2));
+
+          smoothFov += (st.fov - smoothFov) * (1.0 - Math.exp(-dt * 4.2));
+          smoothFocusZ += (st.focusZ - smoothFocusZ) * (1.0 - Math.exp(-dt * 4.0));
+          smoothBokehMult += (targetBokehMult - smoothBokehMult) * (1.0 - Math.exp(-dt * 4.0));
+        }
+
+        camera.position.copy(smoothCam);
+        lookMatrix.lookAt(smoothCam, smoothLook, worldUp);
+        qBase.setFromRotationMatrix(lookMatrix);
+        qRoll.setFromAxisAngle(localForwardAxis, smoothRoll);
+        camera.quaternion.copy(qBase).multiply(qRoll);
+
+        if (Math.abs(camera.fov - smoothFov) > 0.015) {
+          camera.fov = smoothFov;
+          camera.updateProjectionMatrix();
+        }
+      }
+
+      const activeRigPreset = modeSelect.value === 'director'
+        ? getRigPreset(uiDirRig.value)
+        : getRigPreset(lastSampledState?.rig);
+      const dofActive = modeSelect.value === 'director'
+        ? 1.0
+        : smoothstep(0.025, 0.085, progress) * (1.0 - smoothstep(0.968, 0.985, progress));
+
+      applyCameraAndLayersForPose(
+        smoothCam, smoothLook, smoothFov, smoothFocusZ,
+        smoothBokehMult, dofActive, elapsed,
+        modeSelect.value === 'director' ? 0.0 : smoothRoll,
+        activeRigPreset.reliefBoost
+      );
+
+      // v3.1 3D 大师隐形结构解构线渐绘更新
+      updateAnalyticalOverlays(progress);
+
+      if (dustPoints) {
+        dustPoints.rotation.y = Math.sin(elapsed * 0.04) * 0.02;
+        dustPoints.position.y = Math.sin(elapsed * 0.12) * 0.03;
+      }
+
+      // v3.1 章节动态声场呼吸 + 静默留白幕展厅空间残响
+      if (audioEnabled && audioCtx && audioFilter && audioGain && recordPhase !== 'intro' && recordPhase !== 'outro') {
+        smoothAudioEnergy += (chapterAudioEnergy - smoothAudioEnergy) * (1.0 - Math.exp(-dt * 1.6));
+        const baseVol = parseFloat(uiAudioVol.value);
+        const targetGain = THREE.MathUtils.clamp(baseVol * smoothAudioEnergy, 0.001, 1.0);
+        const targetFreq = smoothAudioEnergy < 0.95
+          ? THREE.MathUtils.lerp(2400, 18000, THREE.MathUtils.clamp((smoothAudioEnergy - 0.25) / 0.70, 0, 1))
+          : 18000;
+        audioGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.28);
+        audioFilter.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.38);
+        if (roomToneGain) {
+          const rtTarget = uiRoomTone.checked ? (0.28 + (1.0 - Math.min(1.0, smoothAudioEnergy)) * 0.55) : 0.0;
+          roomToneGain.gain.setTargetAtTime(rtTarget, audioCtx.currentTime, 0.45);
+        }
+      }
+
+      const pct = Math.round(progress * 100);
+      uiSlider.value = progress.toFixed(4);
+      progressPct.textContent = pct + '%';
+      updateChapterUI(progress);
+
+      // v3.1 渲染主画面 + 电影剪辑合成（问答微观双屏 / 真动态双机叠化 / 呼吸黑场）
+      const activeDiptych = findActiveDiptych(progress);
+      if (activeDiptych) {
+        const dipAlpha = renderCuratorialDiptych(activeDiptych, progress, elapsed);
+        diptychActiveAlpha = dipAlpha;
+        if (dipAlpha < 0.995) {
+          applyCameraAndLayersForPose(smoothCam, smoothLook, smoothFov, smoothFocusZ, smoothBokehMult, dofActive, elapsed, smoothRoll, activeRigPreset.reliefBoost);
+          composer.render();
+        }
+        isEditorialVisible = dipAlpha > 0.004;
+        editorialOverlayAlpha = dipAlpha;
+        editorialCanvas.style.display = isEditorialVisible ? 'block' : 'none';
+        editorialCanvas.style.opacity = dipAlpha.toFixed(4);
+      } else {
+        diptychActiveAlpha = 0.0;
+
+        if (activeTransition) {
+          activeTransition.timer += dt;
+          activeTransition.outT += dt * activeTransition.outPace;
+          const k = Math.min(1.0, activeTransition.timer / activeTransition.duration);
+          const W = renderer.domElement.width;
+          const H = renderer.domElement.height;
+          if (editorialCanvas.width !== W || editorialCanvas.height !== H) {
+            editorialCanvas.width = W;
+            editorialCanvas.height = H;
+          }
+
+          if (activeTransition.type === 'dissolve') {
+            // 真·动态双机慢叠化：A机（仍在实时缓移）与 B机（实时推入）双路活画面水乳交融
+            const outSeg = narrativeSegments[activeTransition.outSegIdx];
+            const outSt = sampleSegmentAt(outSeg, activeTransition.outT, activeTransition.outSegIdx);
+            const outRig = getRigPreset(outSt.rig);
+            const outDrift = computeSteadicamDrift(elapsed, outRig.driftAmt, 1.0);
+            const outCam = outSt.cam.clone();
+            outCam.x += outDrift.dx; outCam.y += outDrift.dy;
+            applyCameraAndLayersForPose(outCam, outSt.look, outSt.fov, outSt.focusZ, outSt.bokehMult * outRig.bokehBoost, 1.0, elapsed, outDrift.dRoll, outRig.reliefBoost);
+            composer.render();
+            editorialCtx.clearRect(0, 0, W, H);
+            editorialCtx.drawImage(renderer.domElement, 0, 0, W, H);
+
+            // 切回 B 机渲染主画布（活画面）
+            applyCameraAndLayersForPose(smoothCam, smoothLook, smoothFov, smoothFocusZ, smoothBokehMult, dofActive, elapsed, smoothRoll, activeRigPreset.reliefBoost);
+            composer.render();
+
+            editorialOverlayAlpha = 1.0 - smoothstep(0.0, 1.0, k);
+            isEditorialVisible = editorialOverlayAlpha > 0.005;
+            editorialCanvas.style.display = isEditorialVisible ? 'block' : 'none';
+            editorialCanvas.style.opacity = editorialOverlayAlpha.toFixed(4);
+          } else if (activeTransition.type === 'breath_cut') {
+            editorialCtx.clearRect(0, 0, W, H);
+            if (k < 0.5) {
+              // 前半气口：A机保持实时缓移并渐隐入深暗场
+              const outSeg = narrativeSegments[activeTransition.outSegIdx];
+              const outSt = sampleSegmentAt(outSeg, activeTransition.outT, activeTransition.outSegIdx);
+              const outRig = getRigPreset(outSt.rig);
+              applyCameraAndLayersForPose(outSt.cam, outSt.look, outSt.fov, outSt.focusZ, outSt.bokehMult * outRig.bokehBoost, 1.0, elapsed, 0.0, outRig.reliefBoost);
+              composer.render();
+              editorialCtx.drawImage(renderer.domElement, 0, 0, W, H);
+              const dip = smoothstep(0.0, 0.5, k);
+              editorialCtx.fillStyle = `rgba(6, 5, 4, ${(dip * 0.98).toFixed(4)})`;
+              editorialCtx.fillRect(0, 0, W, H);
+              editorialOverlayAlpha = 1.0;
+            } else {
+              // 后半气口：B机从深暗场中实时浮现
+              composer.render();
+              const lift = 1.0 - smoothstep(0.5, 1.0, k);
+              editorialCtx.fillStyle = `rgba(6, 5, 4, ${(lift * 0.98).toFixed(4)})`;
+              editorialCtx.fillRect(0, 0, W, H);
+              editorialOverlayAlpha = 1.0;
+            }
+            isEditorialVisible = true;
+            editorialCanvas.style.display = 'block';
+            editorialCanvas.style.opacity = '1';
+          }
+
+          if (k >= 1.0) {
+            activeTransition = null;
+            isEditorialVisible = false;
+            editorialOverlayAlpha = 0.0;
+            editorialCanvas.style.display = 'none';
+          }
+        } else {
+          composer.render();
+          if (isEditorialVisible) {
+            isEditorialVisible = false;
+            editorialOverlayAlpha = 0.0;
+            editorialCanvas.style.display = 'none';
+          }
+        }
+      }
+
+      stepCaptionTransition(dt);
+
       if (isRecording) {
         stopRecordingNow();
         return;
@@ -3116,8 +3805,21 @@
     }
 
     function stepCaptionTransition(dt) {
-      if (pendingChapter) {
-        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 3.8);
+      const preFadeForCut = (modeSelect.value === 'narrative' && isApproachingCut(progress));
+
+      if (captionSilenceTimer > 0) {
+        captionSilenceTimer = Math.max(0, captionSilenceTimer - dt);
+        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 5.2);
+        if (captionFadeAlpha <= 0.01 && pendingChapter) {
+          burnedChapter = pendingChapter;
+          pendingChapter = null;
+          captionCacheDirty = true;
+          capAct.textContent = burnedChapter.act;
+          capTitle.textContent = burnedChapter.title;
+          capDesc.textContent = burnedChapter.desc;
+        }
+      } else if (pendingChapter) {
+        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 4.2);
         if (captionFadeAlpha <= 0.01) {
           burnedChapter = pendingChapter;
           pendingChapter = null;
@@ -3126,13 +3828,18 @@
           capTitle.textContent = burnedChapter.title;
           capDesc.textContent = burnedChapter.desc;
         }
+      } else if (preFadeForCut) {
+        // L-Cut 提前退字：切镜前 0.35s 柔和淡出旧展签，避免与切镜同步“翻PPT”
+        captionFadeAlpha = Math.max(0, captionFadeAlpha - dt * 3.2);
       } else if (captionFadeAlpha < 1.0) {
-        captionFadeAlpha = Math.min(1.0, captionFadeAlpha + dt * 2.2);
+        captionFadeAlpha = Math.min(1.0, captionFadeAlpha + dt * 2.1);
       }
+
       if (uiCaptions.checked) {
         const liftY = (1.0 - captionFadeAlpha) * 6.0;
         captionBox.style.opacity = captionFadeAlpha.toFixed(3);
         captionBox.style.transform = `translateY(${liftY.toFixed(2)}px)`;
+        placard.style.opacity = (1.0 - diptychActiveAlpha).toFixed(3);
       }
     }
 

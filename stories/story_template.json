@@ -38,7 +38,7 @@
     "rakingLight": true,
     "focusDim": 0.18,
     "focusPool": 0.75,
-    "focusPoolRadius": 1.45,
+    "focusPoolRadius": 1.4,
     "focusPoolDesat": 0.24,
     "alphaChoke": 0.24,
     "filmGrain": 0.022,
@@ -58,7 +58,7 @@
     {
       "id": "L1",
       "files": [
-        "L1_foreground_cluster.png"
+        "L1_foreground_lower_scholars.png"
       ],
       "z": 1.5,
       "isBg": false,
@@ -72,7 +72,7 @@
     {
       "id": "L2",
       "files": [
-        "L2_midfront_cluster.png"
+        "L2_mid_steps_figures.png"
       ],
       "z": 0.55,
       "isBg": false,
@@ -86,7 +86,7 @@
     {
       "id": "L3",
       "files": [
-        "L3_center_heroes.png"
+        "L3_upper_gallery_crowd_intact.png"
       ],
       "z": -0.45,
       "isBg": false,
@@ -100,21 +100,7 @@
     {
       "id": "L4",
       "files": [
-        "L4_outer_scholars.png"
-      ],
-      "z": -1.55,
-      "isBg": false,
-      "curve": 0.05,
-      "padding": 1.0,
-      "nearFade": [
-        0.18,
-        0.78
-      ]
-    },
-    {
-      "id": "L5",
-      "files": [
-        "L5_architecture_bg.jpg"
+        "L4_architecture_colonnade_bg.jpg"
       ],
       "z": -4.2,
       "isBg": true,
@@ -126,7 +112,7 @@
     {
       "id": "perspective_vanishing_skeleton",
       "tStart": 0.03,
-      "tEnd": 0.15,
+      "tEnd": 0.14,
       "space": "painting",
       "z": -0.42,
       "color": "#ebd094",
@@ -189,91 +175,92 @@
   ],
   "diptychs": [
     {
-      "id": "philosophical_gesture_contrast",
-      "tStart": 0.44,
-      "tEnd": 0.56,
+      "id": "micro_gesture_dialogue",
+      "tStart": 0.46,
+      "tEnd": 0.6,
+      "staggered": true,
       "left": {
-        "cam": [
-          -0.32,
-          0.14,
-          2.05
+        "uv": [
+          0.465,
+          0.445
         ],
-        "look": [
-          -0.26,
-          0.12,
-          -0.45
-        ],
-        "focusZ": -0.45,
-        "fov": 25.8,
-        "bokehMult": 1.15,
-        "label": "柏拉图 · 仰指理念苍穹"
+        "boxH": 0.19,
+        "z": -0.45,
+        "fov": 18.5,
+        "bokehMult": 1.5,
+        "label": "柏拉图 · 指尖向天叩问理念"
       },
       "right": {
-        "cam": [
-          0.32,
-          0.14,
-          2.05
+        "uv": [
+          0.535,
+          0.485
         ],
-        "look": [
-          0.26,
-          0.12,
-          -0.45
-        ],
-        "focusZ": -0.45,
-        "fov": 25.8,
-        "bokehMult": 1.15,
-        "label": "亚里士多德 · 掌抚大地经验"
+        "boxH": 0.19,
+        "z": -0.45,
+        "fov": 18.5,
+        "bokehMult": 1.5,
+        "label": "亚里士多德 · 掌心向下安抚大地"
       }
     }
   ],
   "chapters": [
     {
       "id": 1,
-      "short": "01 序幕",
+      "short": "01 圣殿",
       "tStart": 0.0,
       "tJump": 0.0,
       "audioEnergy": 0.88,
-      "act": "ACT 01 / 05",
-      "title": "秩序圣殿 · 隐秘的几何法则",
-      "desc": "宏伟穹顶将所有建筑线条引向画幅深处，在庄严对称的石质空间里，思想的盛宴就此启幕。"
+      "act": "ACT 01 / 06",
+      "title": "秩序圣殿 · 穹顶下的黄金时代",
+      "desc": "层叠拱门将目光引向画幅深处，庄严对称的石质殿堂为人类理性的盛会定下基调。"
     },
     {
       "id": 2,
-      "short": "02 群贤",
-      "tStart": 0.18,
-      "tJump": 0.22,
-      "audioEnergy": 0.98,
-      "act": "ACT 02 / 05",
-      "title": "学派争鸣 · 跨越时空的对话",
-      "desc": "先贤们三五成群，或伏案疾书，或俯身推演，在手势与目光的交锋间织出璀璨的理性星图。"
+      "short": "02 推演",
+      "tStart": 0.16,
+      "tJump": 0.18,
+      "audioEnergy": 0.96,
+      "act": "ACT 02 / 06",
+      "title": "石板与典籍 · 沉浸其中的学者",
+      "desc": "伏案疾书的笔尖、交错探出的手指与写满谐音比率的石板，定格了真理诞生的微光。"
     },
     {
       "id": 3,
-      "short": "03 对照",
-      "tStart": 0.42,
-      "tJump": 0.47,
-      "audioEnergy": 1.12,
-      "act": "ACT 03 / 05",
-      "title": "天与地 · 两种哲思的永恒交汇",
-      "desc": "一人指向看不见的理念苍穹，一人掌心向下安抚可触的尘世经验——西方思想史的两极在此定格。"
+      "short": "03 长廊",
+      "tStart": 0.3,
+      "tJump": 0.32,
+      "audioEnergy": 1.05,
+      "act": "ACT 03 / 06",
+      "title": "群贤长廊 · 流动的思想谱系",
+      "desc": "上层平台之上，先贤们并肩论道、目光彼此应答，织出一幅跨越千年的思想群像。"
     },
     {
       "id": 4,
-      "short": "04 凝视",
-      "tStart": 0.62,
-      "tJump": 0.68,
-      "audioEnergy": 0.3,
-      "act": "ACT 04 / 05",
-      "title": "画外之眼 · 创作者的静默回望",
-      "desc": "在喧嚣的人群边缘，唯一望向画外的青年静静凝视着数百年后的观者，留下跨越时空的注脚。"
+      "short": "04 辩证",
+      "tStart": 0.45,
+      "tJump": 0.48,
+      "audioEnergy": 1.12,
+      "act": "ACT 04 / 06",
+      "title": "天与地 · 两种哲思的永恒交汇",
+      "desc": "一人高举食指指向看不见的理念苍穹，一人舒展掌心面向可触的尘世经验，西方哲学的两极在此相遇。"
     },
     {
       "id": 5,
-      "short": "05 终幕",
-      "tStart": 0.86,
+      "short": "05 回望",
+      "tStart": 0.65,
+      "tJump": 0.68,
+      "audioEnergy": 0.28,
+      "act": "ACT 05 / 06",
+      "title": "画外之眼 · 创作者的静默凝望",
+      "desc": "在喧嚣的人群最右侧，唯一望向画外的青年静静注视着数百年后的观者，留下跨越时空的注脚。"
+    },
+    {
+      "id": 6,
+      "short": "06 终幕",
+      "tStart": 0.84,
       "tJump": 0.985,
       "audioEnergy": 0.82,
-      "act": "ACT 05 / 05",
+      "act": "ACT 06 / 06",
       "title": "永恒殿堂 · 重归传世湿壁画",
       "desc": "所有争辩与微光最终重归墙面温润的灰泥肌理，成为人类理性黄金时代不朽的视觉丰碑。"
     }
@@ -281,6 +268,7 @@
   "shots": [
     {
       "t": 0.0,
+      "rig": "crane_jib",
       "cam": [
         0.0,
         0.0,
@@ -297,14 +285,15 @@
       "bokehMult": 1.0,
       "composition": "center_monumental",
       "elevation": "水平正视",
-      "intent": "1:1原画全景建立，配合3D透视灭点解构线渐绘浮现"
+      "intent": "大型升降摇臂全景建立，配合3D透视灭点解构线渐绘浮现"
     },
     {
-      "t": 0.16,
+      "t": 0.145,
+      "rig": "crane_jib",
       "cam": [
         0.0,
-        0.05,
-        5.8
+        0.12,
+        5.6
       ],
       "look": [
         0.0,
@@ -316,57 +305,104 @@
       "speed": 0.36,
       "bokehMult": 1.0,
       "composition": "center_monumental",
-      "elevation": "水平微推",
-      "intent": "顺建筑对称轴缓推，完成几何秩序引入"
+      "elevation": "摇臂微升",
+      "intent": "摇臂顺穹顶对称轴缓升，蓄积宏阔空间感"
     },
     {
-      "t": 0.2,
+      "t": 0.165,
+      "rig": "macro_probe",
       "cam": [
-        -1.25,
-        -0.35,
-        3.1
+        -1.45,
+        -0.78,
+        2.55
       ],
       "look": [
-        -1.05,
-        -0.42,
-        0.55
-      ],
-      "focusZ": 0.55,
-      "fov": 27.5,
-      "speed": 0.34,
-      "bokehMult": 1.1,
-      "cutType": "dissolve",
-      "cutDuration": 1.5,
-      "composition": "foreground_framing",
-      "elevation": "微俯纵观",
-      "intent": "慢叠化切入左翼学派，借前景人物压角展现师徒互动"
-    },
-    {
-      "t": 0.39,
-      "cam": [
-        -0.95,
-        -0.28,
-        2.85
-      ],
-      "look": [
+        -1.42,
         -0.82,
-        -0.32,
-        0.55
+        1.5
       ],
-      "focusZ": 0.55,
-      "fov": 27.2,
-      "speed": 0.34,
-      "bokehMult": 1.1,
-      "composition": "foreground_framing",
-      "elevation": "微俯缓移",
-      "intent": "左翼群像局部短距慢移，聚焦手势与书卷"
+      "focusZ": 1.5,
+      "fov": 18.0,
+      "speed": 0.28,
+      "bokehMult": 1.35,
+      "cutType": "hard_cut",
+      "cutDuration": 0.0,
+      "composition": "isolated_closeup",
+      "elevation": "微距近观",
+      "intent": "宏微尺度干净硬切：从穹顶大全景直接跳切至微距探针凝视前景学者手部与典籍"
     },
     {
-      "t": 0.43,
+      "t": 0.275,
+      "rig": "macro_probe",
+      "cam": [
+        -1.32,
+        -0.72,
+        2.48
+      ],
+      "look": [
+        -1.28,
+        -0.76,
+        1.5
+      ],
+      "focusZ": 1.5,
+      "fov": 17.5,
+      "speed": 0.28,
+      "bokehMult": 1.35,
+      "composition": "isolated_closeup",
+      "elevation": "微距爬行",
+      "intent": "微距探针极慢爬行掠过书页与面部神情，强化湿壁画灰泥浮雕感"
+    },
+    {
+      "t": 0.3,
+      "rig": "dolly_track",
+      "cam": [
+        -1.35,
+        0.08,
+        3.05
+      ],
+      "look": [
+        -1.35,
+        0.08,
+        -0.45
+      ],
+      "focusZ": -0.45,
+      "fov": 30.5,
+      "speed": 0.38,
+      "bokehMult": 1.05,
+      "cutType": "dissolve",
+      "cutDuration": 1.4,
+      "composition": "thirds_offset",
+      "elevation": "滑轨水平",
+      "intent": "真动态双机慢叠化切入上层平台完整群像层，开启滑轨水平检阅"
+    },
+    {
+      "t": 0.435,
+      "rig": "dolly_track",
+      "cam": [
+        0.15,
+        0.08,
+        2.95
+      ],
+      "look": [
+        0.15,
+        0.08,
+        -0.45
+      ],
+      "focusZ": -0.45,
+      "fov": 30.0,
+      "speed": 0.36,
+      "bokehMult": 1.05,
+      "composition": "center_monumental",
+      "elevation": "滑轨水平",
+      "intent": "滑轨恒速横移掠过完整站立哲人群像（不切碎人物），稳稳抵达柏拉图与亚里士多德身前"
+    },
+    {
+      "t": 0.455,
+      "rig": "steadicam",
       "cam": [
         0.0,
-        0.12,
-        2.35
+        0.1,
+        2.25
       ],
       "look": [
         0.0,
@@ -377,18 +413,17 @@
       "fov": 26.5,
       "speed": 0.26,
       "bokehMult": 1.15,
-      "cutType": "breath_cut",
-      "cutDuration": 0.7,
       "composition": "center_monumental",
-      "elevation": "语义微仰",
-      "intent": "0.7秒呼吸黑场后切入中心双哲人并自然过渡至双画框手势对照"
+      "elevation": "微仰凝视",
+      "intent": "自然衔接 UV 锁定问答式微观双屏（左屏先独停指天之手，再推开右屏掌抚大地）"
     },
     {
-      "t": 0.59,
+      "t": 0.625,
+      "rig": "steadicam",
       "cam": [
         0.0,
-        0.14,
-        2.15
+        0.12,
+        2.1
       ],
       "look": [
         0.0,
@@ -399,16 +434,17 @@
       "fov": 26.2,
       "speed": 0.28,
       "bokehMult": 1.15,
-      "composition": "isolated_closeup",
-      "elevation": "语义微仰",
-      "intent": "双画框收束回中心双主角合镜，凝视二人并肩步伐"
+      "composition": "center_monumental",
+      "elevation": "微仰合镜",
+      "intent": "双屏收束回中心双主角合镜"
     },
     {
-      "t": 0.64,
+      "t": 0.655,
+      "rig": "tripod_lock",
       "cam": [
-        1.85,
-        -0.25,
-        2.4
+        1.88,
+        -0.22,
+        2.15
       ],
       "look": [
         1.92,
@@ -416,21 +452,22 @@
         -0.45
       ],
       "focusZ": -0.45,
-      "fov": 25.8,
-      "speed": 0.26,
-      "bokehMult": 1.25,
-      "cutType": "dissolve",
-      "cutDuration": 1.6,
-      "composition": "thirds_offset",
-      "elevation": "平等凝视",
-      "intent": "慢叠化直切最右侧画外青年，靠同层柔边聚光池与3秒静默留白完成心理聚焦"
+      "fov": 19.5,
+      "speed": 0.24,
+      "bokehMult": 1.35,
+      "cutType": "breath_cut",
+      "cutDuration": 0.75,
+      "composition": "isolated_closeup",
+      "elevation": "定镜平视",
+      "intent": "0.75秒呼吸黑场后动极而静：三脚架绝对固定定镜直视画外青年双眼，音乐退入厅堂残响"
     },
     {
-      "t": 0.82,
+      "t": 0.815,
+      "rig": "tripod_lock",
       "cam": [
-        1.82,
-        -0.24,
-        2.18
+        1.88,
+        -0.22,
+        2.15
       ],
       "look": [
         1.92,
@@ -438,19 +475,20 @@
         -0.45
       ],
       "focusZ": -0.45,
-      "fov": 25.6,
-      "speed": 0.25,
-      "bokehMult": 1.25,
+      "fov": 19.5,
+      "speed": 0.24,
+      "bokehMult": 1.35,
       "composition": "isolated_closeup",
-      "elevation": "平等凝视",
-      "intent": "极慢微推直视眼神，音乐退入厅堂残响"
+      "elevation": "定镜平视",
+      "intent": "机身纹丝不动，纯靠同层柔边聚光池与掠射光微动完成心理凝视"
     },
     {
-      "t": 0.87,
+      "t": 0.845,
+      "rig": "crane_jib",
       "cam": [
         0.0,
-        0.04,
-        5.4
+        0.05,
+        5.2
       ],
       "look": [
         0.0,
@@ -462,13 +500,14 @@
       "speed": 0.36,
       "bokehMult": 1.0,
       "cutType": "dissolve",
-      "cutDuration": 1.5,
+      "cutDuration": 1.4,
       "composition": "center_monumental",
-      "elevation": "水平拉回",
-      "intent": "慢叠化回全景拉出，重见湿壁画宏阔全貌"
+      "elevation": "摇臂拉回",
+      "intent": "真动态双机慢叠化退回摇臂全景，宏阔收束"
     },
     {
       "t": 0.985,
+      "rig": "crane_jib",
       "cam": [
         0.0,
         0.0,
@@ -489,6 +528,7 @@
     },
     {
       "t": 1.0,
+      "rig": "tripod_lock",
       "cam": [
         0.0,
         0.0,
