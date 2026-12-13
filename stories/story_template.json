@@ -18,39 +18,8 @@
   },
   "audio": {
     "src": "bgm.mp3",
-    "volume": 0.52,
+    "volume": 0.5,
     "crossfadeSec": 2.5
-  },
-  "musicSpotting": {
-    "targetDurationSec": 115,
-    "emotionalDNA": "基于画作创作意图与时代精神提炼的配乐核心气质（避免平淡背景循环）",
-    "instrumentation": "主旋律独奏乐器 + 弦乐/管乐层次对比（写明禁用现代电子鼓点）",
-    "movements": [
-      {
-        "range": "0:00-0:20",
-        "acts": "ACT 01-02",
-        "dynamics": "pp -> mp",
-        "note": "序幕低音铺陈，建立历史压迫感与空间纵深"
-      },
-      {
-        "range": "0:20-0:55",
-        "acts": "ACT 03-05",
-        "dynamics": "mp -> mf",
-        "note": "独奏主题动机浮现，随群像关系推演层层递进"
-      },
-      {
-        "range": "0:55-1:30",
-        "acts": "ACT 06-08",
-        "dynamics": "mf -> f",
-        "note": "绝对主角独白与高潮冲锋段，弦乐与铜管克制推起史诗张力"
-      },
-      {
-        "range": "1:30-1:55",
-        "acts": "ACT 09-10",
-        "dynamics": "mf -> pp",
-        "note": "乐器渐次抽离，回归独奏余韵并随终幕平视定格同步渐弱"
-      }
-    ]
   },
   "environment": {
     "backgroundColor": "#070504",
@@ -70,12 +39,6 @@
     "bloomStrength": 0.12,
     "bloomRadius": 0.72,
     "bloomThreshold": 0.88,
-    "theaterStage": {
-      "enabled": true,
-      "frameColor": "#140e09",
-      "wingColor": "#0e0a07",
-      "beamOpacity": 0.036
-    },
     "dust": {
       "enabled": true,
       "count": 220,
@@ -159,26 +122,26 @@
       "tStart": 0.0,
       "tJump": 0.0,
       "act": "ACT 01 / 05",
-      "title": "序幕 · 构图与光影秩序",
-      "desc": "以原始画幅建立群像戏剧结构，在克制的画廊暗场中读懂大师主光向。"
+      "title": "时代之幕 · 群像的起势",
+      "desc": "画家以严密而充满张力的明暗结构统摄全场，在光影交错间铺开历史剧场的序章。"
     },
     {
       "id": 2,
-      "short": "02 关系",
+      "short": "02 呼应",
       "tStart": 0.2,
       "tJump": 0.28,
       "act": "ACT 02 / 05",
-      "title": "纵深关系 · 前景压角呼应",
-      "desc": "借前景人物虚化压角，将右侧三分线的核心配角与中后景主角连成三层戏剧三角。"
+      "title": "目光交汇 · 隐秘的情感纽带",
+      "desc": "一低一高两位人物以色彩与视线彼此呼应，在喧嚣人潮中织出无声而炽热的命运羁绊。"
     },
     {
       "id": 3,
-      "short": "03 主角",
+      "short": "03 画眼",
       "tStart": 0.45,
       "tJump": 0.52,
       "act": "ACT 03 / 05",
-      "title": "主角独白 · 静态拉焦凝视",
-      "desc": "机位暂驻微仰，焦点缓推至绝对主角神情与手持象征物，喧嚣在散景中退场。"
+      "title": "风暴核心 · 精神的化身",
+      "desc": "画作真正的主角伫立于光影中心，厚涂笔触勾勒出坚定的神情与高举的象征之物。"
     },
     {
       "id": 4,
@@ -186,8 +149,8 @@
       "tStart": 0.7,
       "tJump": 0.76,
       "act": "ACT 04 / 05",
-      "title": "动势斜线 · 群像与远景呼应",
-      "desc": "顺武器与动势对角线掠过中景群像，揭示后方建筑与历史氛围对照。"
+      "title": "奔涌人潮 · 历史与远景的对照",
+      "desc": "斜向挥舞的器物与人群汇成不可阻挡的洪流，远处薄雾中的建筑为这一刻写下时代注脚。"
     },
     {
       "id": 5,
@@ -195,8 +158,8 @@
       "tStart": 0.9,
       "tJump": 0.985,
       "act": "ACT 05 / 05",
-      "title": "平视定格 · 重归传世原作",
-      "desc": "镜头退出画框之外恢复水平正视，在独奏余韵中重新归于画作本身。"
+      "title": "永恒定格 · 重归传世真迹",
+      "desc": "喧嚣与呐喊最终沉淀为画布上不朽的色彩与笔锋，留予观者长久的凝望与回味。"
     }
   ],
   "shots": [
@@ -215,6 +178,7 @@
       "focusZ": 0.0,
       "fov": 31.5,
       "speed": 0.42,
+      "bokehMult": 1.0,
       "composition": "center_monumental",
       "elevation": "水平正视",
       "intent": "1:1原画全景建立，确立整体构图与光影秩序"
@@ -234,9 +198,10 @@
       "focusZ": 0.6,
       "fov": 27.5,
       "speed": 0.34,
+      "bokehMult": 1.15,
       "composition": "foreground_framing",
       "elevation": "微仰平视",
-      "intent": "前景人物左下压角虚化，中景人物居右三分线实焦，背景主角成柔和散景呼应，避让左下字幕"
+      "intent": "前景人物左下压角虚化，中景人物居右三分线实焦，背景主角成柔和散景呼应，避让左下展签"
     },
     {
       "t": 0.48,
@@ -253,6 +218,7 @@
       "focusZ": 0.6,
       "fov": 26.5,
       "speed": 0.28,
+      "bokehMult": 1.1,
       "composition": "isolated_closeup",
       "elevation": "语义微仰",
       "intent": "同机位静态拉焦起势：先对焦前景过渡层，准备切入绝对主角"
@@ -272,6 +238,7 @@
       "focusZ": -0.45,
       "fov": 26.2,
       "speed": 0.26,
+      "bokehMult": 1.15,
       "composition": "isolated_closeup",
       "elevation": "语义微仰",
       "intent": "静态拉焦落于绝对主角面部与手势，非焦点层压暗，独立慢镜凝视"
@@ -291,6 +258,7 @@
       "focusZ": -1.65,
       "fov": 31.0,
       "speed": 0.42,
+      "bokehMult": 1.0,
       "composition": "diagonal_dynamic",
       "elevation": "微俯纵观",
       "intent": "顺武器与动作对角线掠过群像，带出远景环境与历史氛围"
@@ -310,6 +278,7 @@
       "focusZ": 0.0,
       "fov": 31.5,
       "speed": 0.25,
+      "bokehMult": 1.0,
       "composition": "center_monumental",
       "elevation": "绝对平视",
       "intent": "退出画框之外，平视归位原画"
@@ -329,6 +298,7 @@
       "focusZ": 0.0,
       "fov": 31.5,
       "speed": 0.22,
+      "bokehMult": 1.0,
       "composition": "center_monumental",
       "elevation": "绝对平视",
       "intent": "终幕定格，衔接音画同步渐弱"

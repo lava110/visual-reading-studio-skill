@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>视觉化阅读 · 展陈级 3D 叙事观展引擎 v2.1</title>
+  <title>视觉化阅读 · 展陈级 3D 叙事观展引擎 v2.3</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -29,7 +29,7 @@
     }
     canvas { display: block; }
 
-    /* 片头片名卡与片尾渐黑仪式层（录制期间实时同步视觉反馈） */
+    /* 片头片名卡与片尾渐黑仪式层 */
     #ritualOverlay {
       position: absolute;
       inset: 0;
@@ -72,6 +72,7 @@
       letter-spacing: 1.8px;
     }
 
+    /* v2.3 导演监视器构图辅助线层（SVG 矢量精准渲染，录制与抓拍自动隔离） */
     #reticle {
       position: absolute;
       inset: 0;
@@ -80,31 +81,30 @@
       z-index: 16;
     }
     #reticle.active { display: block; }
-    .reticle-grid {
+    #guideSvg {
       position: absolute;
       inset: 0;
-      background-image:
-        linear-gradient(to right, transparent 33.3%, rgba(232, 199, 138, 0.14) 33.3%, rgba(232, 199, 138, 0.14) 33.4%, transparent 33.4%, transparent 66.6%, rgba(232, 199, 138, 0.14) 66.6%, rgba(232, 199, 138, 0.14) 66.7%, transparent 66.7%),
-        linear-gradient(to bottom, transparent 33.3%, rgba(232, 199, 138, 0.14) 33.3%, rgba(232, 199, 138, 0.14) 33.4%, transparent 33.4%, transparent 66.6%, rgba(232, 199, 138, 0.14) 66.6%, rgba(232, 199, 138, 0.14) 66.7%, transparent 66.7%);
+      width: 100%;
+      height: 100%;
     }
     .reticle-cross {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: 26px;
-      height: 26px;
+      width: 22px;
+      height: 22px;
       transform: translate(-50%, -50%);
     }
     .reticle-cross::before, .reticle-cross::after {
       content: "";
       position: absolute;
-      background: rgba(245, 206, 133, 0.78);
+      background: rgba(245, 206, 133, 0.72);
     }
-    .reticle-cross::before { left: 12px; top: 0; width: 1.5px; height: 26px; }
-    .reticle-cross::after { top: 12px; left: 0; width: 26px; height: 1.5px; }
+    .reticle-cross::before { left: 10.5px; top: 0; width: 1px; height: 22px; }
+    .reticle-cross::after { top: 10.5px; left: 0; width: 22px; height: 1px; }
     .reticle-badge {
       position: absolute;
-      top: 20px;
+      top: 18px;
       left: 50%;
       transform: translateX(-50%);
       background: rgba(16, 12, 8, 0.82);
@@ -114,6 +114,31 @@
       border-radius: 99px;
       font-size: 11px;
       letter-spacing: 0.6px;
+      white-space: nowrap;
+    }
+    /* 左下角展签字幕安全区参考框 */
+    #safeZoneBox {
+      position: absolute;
+      left: 24px;
+      bottom: 110px;
+      width: min(370px, 58%);
+      height: 146px;
+      border: 1px dashed rgba(232, 199, 138, 0.45);
+      border-radius: 6px;
+      background: rgba(216, 178, 114, 0.04);
+      display: none;
+    }
+    #safeZoneBox.visible { display: block; }
+    .safe-zone-tag {
+      position: absolute;
+      top: -17px;
+      left: 0;
+      font-size: 10px;
+      letter-spacing: 0.6px;
+      color: rgba(232, 199, 138, 0.78);
+      background: rgba(14, 11, 9, 0.76);
+      padding: 1px 6px;
+      border-radius: 3px;
     }
 
     #placard {
@@ -289,7 +314,7 @@
       position: fixed;
       top: 52px;
       right: 16px;
-      width: 312px;
+      width: 318px;
       max-height: calc(100vh - 170px);
       overflow-y: auto;
       background: rgba(14, 11, 9, 0.94);
@@ -302,7 +327,7 @@
       transition: transform 0.22s ease, opacity 0.22s ease;
     }
     .side-panel.collapsed {
-      transform: translateX(340px);
+      transform: translateX(345px);
       opacity: 0;
       pointer-events: none;
     }
@@ -348,6 +373,13 @@
       font-weight: 500;
     }
     .panel-btn.primary:hover { background: rgba(216, 178, 114, 0.34); }
+    .panel-btn.accent {
+      background: rgba(114, 178, 152, 0.16);
+      border-color: rgba(141, 220, 188, 0.45);
+      color: #d8f7ea;
+      font-weight: 500;
+    }
+    .panel-btn.accent:hover { background: rgba(114, 178, 152, 0.28); }
     .panel-btn.dashed {
       border-style: dashed;
       border-color: rgba(232, 199, 138, 0.36);
@@ -422,14 +454,15 @@
     </div>
 
     <div id="reticle">
-      <div class="reticle-grid"></div>
+      <svg id="guideSvg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+      <div id="safeZoneBox" class="visible"><span class="safe-zone-tag">展签安全避让区</span></div>
       <div class="reticle-cross"></div>
-      <div class="reticle-badge">导演取景器 · 拖拽环视 | WASD/QE 移动 | 滚轮推拉</div>
+      <div id="reticleBadge" class="reticle-badge">导演取景器 · 拖拽环视 | WASD/QE 移动 | 滚轮推拉</div>
     </div>
 
     <div id="placard">
       <div id="placardTitle" class="placard-title">加载中…</div>
-      <div id="placardMeta" class="placard-meta">Visual Reading Engine v2.1</div>
+      <div id="placardMeta" class="placard-meta">Visual Reading Engine v2.3</div>
     </div>
 
     <div id="captionBox">
@@ -448,14 +481,31 @@
     <button id="togglePanel" class="top-btn">设置</button>
   </div>
 
+  <!-- v2.3 导演监视器与构图工作站 -->
   <div id="directorPanel" class="side-panel collapsed">
-    <h3>导演取景器（所见即所存）</h3>
+    <h3>导演取景器（构图监视 & 剧照）</h3>
     <div id="dirStatus" class="status">拖拽左键转镜头 · WASD平移 · QE升降 · 滚轮推拉</div>
 
     <div class="group">
       <label>目标关键帧（可点底部章节同步跳转）</label>
       <select id="shotSelect"></select>
     </div>
+
+    <div class="group">
+      <label>构图引导线</label>
+      <select id="guideSelect">
+        <option value="thirds">经典三分线（Rule of Thirds + 交点）</option>
+        <option value="golden">黄金分割网格（Phi Grid 38.2% / 61.8%）</option>
+        <option value="diagonal">动势对角线 + 中心纪念碑轴线</option>
+        <option value="cross">精简中心准星（隐藏网格）</option>
+        <option value="none">完全隐藏辅助线</option>
+      </select>
+    </div>
+
+    <label class="row-check">
+      <input id="toggleSafeZone" type="checkbox" checked />
+      显示左下角展签字幕安全避让框
+    </label>
 
     <div id="dirCoordReadout" class="coord-box">
       cam: [0.00, 0.00, 7.20]<br/>
@@ -473,6 +523,11 @@
     </div>
 
     <div class="group">
+      <label>本帧散景虚化倍率 <span id="valDirBokehMult">1.00x</span></label>
+      <input id="dirBokehMult" type="range" min="0.0" max="2.0" step="0.05" value="1.00" />
+    </div>
+
+    <div class="group">
       <label>本段运镜节奏倍率 <span id="valDirSpeed">0.40</span></label>
       <input id="dirShotSpeed" type="range" min="0.15" max="1.2" step="0.02" value="0.40" />
     </div>
@@ -484,12 +539,20 @@
     </div>
 
     <div class="divider"></div>
+    <button id="btnSnapStill" class="panel-btn accent">一键保存当前帧剧照（1080p PNG）</button>
+    <label class="row-check">
+      <input id="snapIncludeCaptions" type="checkbox" checked />
+      导出剧照包含左上铭牌与画册金线展签
+    </label>
+
+    <div class="divider"></div>
     <button id="btnSaveStory" class="panel-btn primary">一键保存并更新剧本（免手动替换）</button>
     <button id="btnExitDirector" class="panel-btn">预览当前全片效果</button>
   </div>
 
+  <!-- v2.3 展陈美学与录制控制台（已彻底移除 3D 话剧舞台前框/侧幕/光柱） -->
   <div id="panel" class="side-panel collapsed">
-    <h3>视觉化阅读 · 展陈美学控制台 v2.1</h3>
+    <h3>视觉化阅读 · 展陈美学控制台 v2.3</h3>
     <div id="statusText" class="status">正在读取剧本配置…</div>
 
     <button id="btnPickFiles" class="panel-btn dashed">选择文件（JSON / 图层 / 配乐 多选）</button>
@@ -500,7 +563,7 @@
       <select id="modeSelect">
         <option value="narrative">电影叙事巡礼（自动播放 · 无缝闭环）</option>
         <option value="scrub">手动滚轮 / 拖拽细赏（自由停留）</option>
-        <option value="director">导演取景器（自由飞控 & 录关键帧）</option>
+        <option value="director">导演取景器（构图监视 & 录关键帧）</option>
       </select>
     </div>
 
@@ -566,16 +629,12 @@
     </div>
 
     <label class="row-check">
-      <input id="toggleStageBox" type="checkbox" checked />
-      显示 3D 话剧舞台前框、侧幕与光柱
-    </label>
-    <label class="row-check">
       <input id="toggleEnv" type="checkbox" checked />
       显示画廊空间微尘
     </label>
     <label class="row-check">
       <input id="showCaptions" type="checkbox" checked />
-      显示并烧录策展铭牌与画册金线字幕
+      显示并烧录策展铭牌与画册金线展签
     </label>
     <label class="row-check">
       <input id="autoKeyWhite" type="checkbox" />
@@ -583,6 +642,7 @@
     </label>
 
     <div class="divider"></div>
+    <button id="btnSnapQuick" class="panel-btn accent">保存当前画面剧照（1080p PNG）</button>
     <div class="group">
       <label>导出视频格式</label>
       <select id="formatSelect">
@@ -638,7 +698,7 @@
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
-    // v2.1 后处理：有机胶片微颗粒 + 光学镜头暗角（消解 MP4 暗部色带并统一多图层光学质感）
+    // 有机胶片微颗粒 + 光学镜头暗角
     const FilmFinishShader = {
       uniforms: {
         tDiffuse: { value: null },
@@ -669,14 +729,11 @@
 
         void main() {
           vec4 col = texture2D(tDiffuse, vUv);
-
-          // 柔和光学暗角
           vec2 d = (vUv - 0.5) * vec2(1.18, 1.0);
           float dist = length(d);
           float vig = 1.0 - smoothstep(0.42, 1.12, dist) * uVignette;
           col.rgb *= vig;
 
-          // 摄影感有机微颗粒（中暗部更柔和，高光不发脏）
           if (uGrain > 0.0005) {
             float lum = dot(col.rgb, vec3(0.299, 0.587, 0.114));
             float seed = floor(uTime * 24.0);
@@ -692,7 +749,7 @@
     const filmFinishPass = new ShaderPass(FilmFinishShader);
     composer.addPass(filmFinishPass);
 
-    // 极深画廊暗绒穹顶（替代原程序化地面，彻底去 CG 感）
+    // 极深画廊暗绒穹顶（无任何舞台黑边与地面噪点）
     const domeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -716,7 +773,7 @@
     dome.renderOrder = -3;
     scene.add(dome);
 
-    // v2.1 展陈级物理分层着色器：介质非线性清漆高光 + 原作锁向主光场 + 焦点呼吸压暗
+    // 展陈级物理分层着色器
     const layerVert = /* glsl */ `
       varying vec2 vUv;
       varying vec3 vWorldPos;
@@ -812,7 +869,6 @@
           if (alpha < 0.004) discard;
         }
 
-        // 笔触微法线提取（油画厚涂反差更深，湿壁画更柔和）
         float sharp = 1.0 - smoothstep(0.001, 0.011, uBlur);
         float bumpScale = uMediumType < 0.5 ? 0.68 : (uMediumType < 1.5 ? 0.48 : 0.30);
         float eps = 0.0016;
@@ -822,12 +878,10 @@
         float hU = luma(sampleLayer(vUv + vec2(0.0, eps)).rgb);
         vec3 N = normalize(vec3((hL - hR) * bumpScale * sharp, (hD - hU) * bumpScale * sharp, 1.0));
 
-        // 1. 原作锁向主光源（始终服从大师打光，不随镜头乱晃）
         vec3 keyDir = normalize(uKeyLightDir);
         float keyDiff = max(dot(N, keyDir), 0.0);
         vec3 Hkey = normalize(keyDir + V);
 
-        // 介质非线性高光：油画亮部清漆微光+暗部吸光；木板温润丝缎；湿壁画纯哑光
         float pixLum = luma(baseColor);
         float specExp = uMediumType < 0.5 ? 54.0 : (uMediumType < 1.5 ? 28.0 : 12.0);
         float sheenMask = uMediumType < 0.5
@@ -836,7 +890,6 @@
         float specStrength = uMediumType < 0.5 ? 0.17 : (uMediumType < 1.5 ? 0.085 : 0.025);
         float keySpec = pow(max(dot(N, Hkey), 0.0), specExp) * specStrength * sheenMask * sharp;
 
-        // 2. 极克制的画廊环境漫反射与微量策展柔补光
         vec3 Lvec = uSpotPos - vWorldPos;
         float dist = length(Lvec);
         vec3 L = Lvec / max(dist, 0.001);
@@ -851,10 +904,8 @@
                  + vec3(1.0, 0.90, 0.74) * keySpec * uSpotIntensity
                  + vec3(1.0, 0.88, 0.72) * (uSpotIntensity * 0.24) * cone * atten * (baseColor * fillDiff);
 
-        // 3. 策展焦点呼吸压暗：非焦点层柔和暗退 15%~22%，自然将视线吸入画眼
         lit *= uFocusDim;
 
-        // 4. 纵深大气雾化
         float camDist = length(cameraPosition - vWorldPos);
         float fogFactor = 1.0 - exp(-pow(max(camDist - 2.6, 0.0) * uFogDensity, 1.55));
         lit = mix(lit, uFogColor, clamp(fogFactor, 0.0, 0.48));
@@ -1029,7 +1080,7 @@
       }
     };
 
-    // ==================== 3D 话剧舞台构建器（自动适配画作比例与纵深） ====================
+    // ==================== 动态世界容器与运行态 ====================
     function disposeObjectTree(obj) {
       obj.traverse?.((child) => {
         if (child.geometry) child.geometry.dispose();
@@ -1041,124 +1092,6 @@
       });
     }
 
-    function buildTheaterStage(cfg, stageCfg, artAspect = 1.0) {
-      const group = new THREE.Group();
-      const camRefZ = cfg.artwork.camRefZ ?? 7.20;
-      const refH = cfg.artwork.refHeight ?? 4.0;
-      const zVals = (cfg.layers || []).map(l => l.z);
-      const maxLayerZ = zVals.length ? Math.max(...zVals) : 3.45;
-      const minLayerZ = zVals.length ? Math.min(...zVals) : -9.30;
-
-      const frameZ = Math.min(camRefZ - 1.4, maxLayerZ + 0.15);
-      const sFrame = Math.max(0.2, (camRefZ - frameZ) / camRefZ);
-      const innerHalfW = (refH * artAspect * sFrame) * 0.515;
-      const innerHalfH = (refH * sFrame) * 0.515;
-      const barThick = 0.14;
-      const barDepth = 0.42;
-
-      const woodMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(stageCfg?.frameColor || '#140e09'),
-        roughness: 0.78,
-        metalness: 0.06
-      });
-      const brassMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#4a371e'),
-        roughness: 0.52,
-        metalness: 0.50
-      });
-
-      const spanW = innerHalfW * 2 + barThick * 2;
-      const bars = [
-        [spanW, barThick, barDepth, 0,  innerHalfH + barThick / 2, frameZ],
-        [spanW, barThick, barDepth, 0, -innerHalfH - barThick / 2, frameZ],
-        [barThick, innerHalfH * 2, barDepth, -innerHalfW - barThick / 2, 0, frameZ],
-        [barThick, innerHalfH * 2, barDepth,  innerHalfW + barThick / 2, 0, frameZ],
-      ];
-      bars.forEach(([w, h, d, x, y, z]) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), woodMat);
-        m.position.set(x, y, z);
-        m.renderOrder = 8;
-        group.add(m);
-      });
-
-      const lip = 0.015;
-      const lipSpanW = innerHalfW * 2 + lip * 2;
-      const lips = [
-        [lipSpanW, lip, 0.03, 0,  innerHalfH + lip / 2, frameZ + barDepth * 0.46],
-        [lipSpanW, lip, 0.03, 0, -innerHalfH - lip / 2, frameZ + barDepth * 0.46],
-        [lip, innerHalfH * 2, 0.03, -innerHalfW - lip / 2, 0, frameZ + barDepth * 0.46],
-        [lip, innerHalfH * 2, 0.03,  innerHalfW + lip / 2, 0, frameZ + barDepth * 0.46],
-      ];
-      lips.forEach(([w, h, d, x, y, z]) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), brassMat);
-        m.position.set(x, y, z);
-        m.renderOrder = 9;
-        group.add(m);
-      });
-
-      const wingMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(stageCfg?.wingColor || '#0e0a07'),
-        roughness: 0.94,
-        metalness: 0.02
-      });
-      const wingSteps = 4;
-      for (let i = 1; i <= wingSteps; i++) {
-        const t = i / (wingSteps + 1);
-        const wz = THREE.MathUtils.lerp(maxLayerZ, minLayerZ, t);
-        const ws = Math.max(0.25, (camRefZ - wz) / camRefZ);
-        const edgeX = (refH * artAspect * ws) * 0.56;
-        const wingH = refH * ws * 1.35;
-        [-1, 1].forEach((side) => {
-          const colMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42 * ws, wingH, 0.24), wingMat);
-          colMesh.position.set(side * (edgeX + 0.25 * ws), 0.15, wz);
-          colMesh.rotation.y = side * -0.18;
-          colMesh.renderOrder = 1;
-          group.add(colMesh);
-        });
-      }
-
-      const beamOp = Math.min(0.048, stageCfg?.beamOpacity ?? 0.036);
-      if (beamOp > 0.001) {
-        const beamMat = new THREE.ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
-          uniforms: { uOp: { value: beamOp } },
-          vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-          fragmentShader: `
-            uniform float uOp;
-            varying vec2 vUv;
-            void main() {
-              float horiz = smoothstep(0.0, 0.45, vUv.x) * smoothstep(1.0, 0.55, vUv.x);
-              float vert = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
-              vec3 col = vec3(1.0, 0.85, 0.60);
-              gl_FragColor = vec4(col, horiz * vert * uOp);
-            }
-          `
-        });
-        const beam1 = new THREE.Mesh(new THREE.PlaneGeometry(4.2 * artAspect, 8.2), beamMat);
-        beam1.position.set(-0.55, 1.35, 0.35);
-        beam1.rotation.z = -0.26;
-        beam1.renderOrder = 9;
-        group.add(beam1);
-
-        const beam2 = new THREE.Mesh(new THREE.PlaneGeometry(5.0 * artAspect, 9.5), beamMat);
-        beam2.position.set(-0.9, 1.85, Math.max(minLayerZ * 0.45, -3.2));
-        beam2.rotation.z = -0.22;
-        beam2.renderOrder = 3;
-        group.add(beam2);
-      }
-
-      const stageAmb = new THREE.AmbientLight(0x2d2116, 0.68);
-      const stageKey = new THREE.PointLight(0xffdca8, 6.5, 16.0);
-      stageKey.position.set(-1.5, 2.8, 5.5);
-      group.add(stageAmb, stageKey);
-
-      return group;
-    }
-
-    // ==================== 动态世界容器与运行态 ====================
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
@@ -1167,7 +1100,6 @@
     let currentArtAspect = 1.0;
     let savedFileHandle = null;
     let layers = [];
-    let theaterGroup = null;
     let dustPoints = null;
     let camCurve = null;
     let lookCurve = null;
@@ -1187,6 +1119,10 @@
     const statusText = document.getElementById('statusText');
     const dirStatus = document.getElementById('dirStatus');
     const reticle = document.getElementById('reticle');
+    const guideSvg = document.getElementById('guideSvg');
+    const safeZoneBox = document.getElementById('safeZoneBox');
+    const reticleCross = document.querySelector('.reticle-cross');
+    const reticleBadge = document.getElementById('reticleBadge');
     const ritualOverlay = document.getElementById('ritualOverlay');
     const ritualCard = document.getElementById('ritualCard');
     const ritualTitle = document.getElementById('ritualTitle');
@@ -1205,6 +1141,9 @@
     const aspectSelect = document.getElementById('aspectSelect');
     const mediumSelect = document.getElementById('mediumSelect');
     const formatSelect = document.getElementById('formatSelect');
+    const guideSelect = document.getElementById('guideSelect');
+    const uiToggleSafeZone = document.getElementById('toggleSafeZone');
+    const uiSnapIncludeCaptions = document.getElementById('snapIncludeCaptions');
     const uiSpeed = document.getElementById('paceSpeed');
     const uiBokeh = document.getElementById('bokehStrength');
     const uiFocusDim = document.getElementById('focusDim');
@@ -1212,7 +1151,6 @@
     const uiVignette = document.getElementById('vignetteLevel');
     const uiGraceBank = document.getElementById('graceBank');
     const uiSpotLevel = document.getElementById('spotLevel');
-    const uiStageBox = document.getElementById('toggleStageBox');
     const uiCaptions = document.getElementById('showCaptions');
     const uiEnv = document.getElementById('toggleEnv');
     const uiAutoKey = document.getElementById('autoKeyWhite');
@@ -1222,10 +1160,58 @@
     const btnPlayPause = document.getElementById('btnPlayPause');
     const progressPct = document.getElementById('progressPct');
 
+    // ==================== v2.3 导演构图引导线绘制器 ====================
+    function renderCompositionGuides() {
+      const mode = guideSelect.value;
+      const lineCol = 'rgba(232, 199, 138, 0.28)';
+      const accentCol = 'rgba(245, 206, 133, 0.56)';
+      let svg = '';
+
+      if (mode === 'thirds') {
+        svg = `
+          <line x1="33.333" y1="0" x2="33.333" y2="100" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <line x1="66.667" y1="0" x2="66.667" y2="100" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <line x1="0" y1="33.333" x2="100" y2="33.333" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <line x1="0" y1="66.667" x2="100" y2="66.667" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <circle cx="33.333" cy="33.333" r="0.65" fill="none" stroke="${accentCol}" stroke-width="0.32" vector-effect="non-scaling-stroke" />
+          <circle cx="66.667" cy="33.333" r="0.65" fill="none" stroke="${accentCol}" stroke-width="0.32" vector-effect="non-scaling-stroke" />
+          <circle cx="33.333" cy="66.667" r="0.65" fill="none" stroke="${accentCol}" stroke-width="0.32" vector-effect="non-scaling-stroke" />
+          <circle cx="66.667" cy="66.667" r="0.65" fill="none" stroke="${accentCol}" stroke-width="0.32" vector-effect="non-scaling-stroke" />
+        `;
+      } else if (mode === 'golden') {
+        svg = `
+          <line x1="38.196" y1="0" x2="38.196" y2="100" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <line x1="61.804" y1="0" x2="61.804" y2="100" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <line x1="0" y1="38.196" x2="100" y2="38.196" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <line x1="0" y1="61.804" x2="100" y2="61.804" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <rect x="38.196" y="38.196" width="23.608" height="23.608" fill="none" stroke="${accentCol}" stroke-width="0.22" stroke-dasharray="1.2 1.2" vector-effect="non-scaling-stroke" />
+          <circle cx="61.804" cy="38.196" r="0.85" fill="none" stroke="${accentCol}" stroke-width="0.36" vector-effect="non-scaling-stroke" />
+          <circle cx="38.196" cy="38.196" r="0.65" fill="none" stroke="${accentCol}" stroke-width="0.28" vector-effect="non-scaling-stroke" />
+        `;
+      } else if (mode === 'diagonal') {
+        svg = `
+          <line x1="0" y1="0" x2="100" y2="100" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <line x1="100" y1="0" x2="0" y2="100" stroke="${lineCol}" stroke-width="0.22" vector-effect="non-scaling-stroke" />
+          <line x1="50" y1="0" x2="50" y2="100" stroke="${accentCol}" stroke-width="0.22" stroke-dasharray="1.5 1.5" vector-effect="non-scaling-stroke" />
+          <line x1="0" y1="50" x2="100" y2="50" stroke="${accentCol}" stroke-width="0.22" stroke-dasharray="1.5 1.5" vector-effect="non-scaling-stroke" />
+          <line x1="0" y1="100" x2="50" y2="0" stroke="rgba(232,199,138,0.16)" stroke-width="0.2" vector-effect="non-scaling-stroke" />
+          <line x1="100" y1="100" x2="50" y2="0" stroke="rgba(232,199,138,0.16)" stroke-width="0.2" vector-effect="non-scaling-stroke" />
+        `;
+      }
+
+      guideSvg.innerHTML = svg;
+      reticleCross.style.display = mode === 'none' ? 'none' : 'block';
+      reticleBadge.style.display = mode === 'none' ? 'none' : 'block';
+      safeZoneBox.classList.toggle('visible', uiToggleSafeZone.checked && mode !== 'none');
+    }
+    guideSelect.onchange = renderCompositionGuides;
+    uiToggleSafeZone.onchange = renderCompositionGuides;
+    renderCompositionGuides();
+
     function mediumToCode(m) {
       if (m === 'wood_panel') return 1.0;
       if (m === 'fresco') return 2.0;
-      return 0.0; // oil_impasto
+      return 0.0;
     }
 
     function makeEmptyTex(isBg) {
@@ -1245,7 +1231,6 @@
         disposeObjectTree(child);
       }
       layers = [];
-      theaterGroup = null;
       dustPoints = null;
     }
 
@@ -1260,13 +1245,6 @@
         const pad = L.def.padding ?? (L.def.isBg ? 1.50 : 1.0);
         L.mesh.scale.set(refH * currentArtAspect * s * pad, refH * s * pad, 1);
       });
-      if (theaterGroup) {
-        worldGroup.remove(theaterGroup);
-        disposeObjectTree(theaterGroup);
-        theaterGroup = buildTheaterStage(storyConfig, storyConfig.environment?.theaterStage, currentArtAspect);
-        theaterGroup.visible = uiStageBox.checked;
-        worldGroup.add(theaterGroup);
-      }
     }
 
     function refreshStatus() {
@@ -1314,7 +1292,6 @@
       });
     }
 
-    // v2.1: 支持同机位静态拉焦（对重合相邻控制点施加微偏移，防 centripetal 样条 NaN）
     function rebuildSplinesFromConfig() {
       const shots = storyConfig?.shots || [];
       if (shots.length < 2) return;
@@ -1346,7 +1323,6 @@
       const env = cfg.environment || {};
       currentArtAspect = art.aspect || 1.0;
 
-      // 自动匹配介质预设（未显式指定时，达芬奇木板画默认为 wood_panel，其余群像油画默认为 oil_impasto）
       const defaultMedium = art.medium || (art.id === 'adoration_of_the_magi' ? 'wood_panel' : 'oil_impasto');
       mediumSelect.value = defaultMedium;
       const medCode = mediumToCode(defaultMedium);
@@ -1445,13 +1421,7 @@
         layers.push({ def, mesh, mat, loaded: false });
       });
 
-      if (env.theaterStage?.enabled !== false) {
-        theaterGroup = buildTheaterStage(cfg, env.theaterStage, currentArtAspect);
-        theaterGroup.visible = uiStageBox.checked;
-        worldGroup.add(theaterGroup);
-      }
-
-      // v2.1: 已彻底移除低质感程序化地面，仅保留空间悬浮画廊微尘
+      // v2.3: 已彻底移除 3D 话剧舞台前框/侧幕/光柱与程序化地面，仅保留纯净空间悬浮微尘
       if (!env.dust || env.dust.enabled !== false) {
         const count = env.dust?.count ?? 220;
         const pos = new Float32Array(count * 3);
@@ -1511,6 +1481,7 @@
         smoothLightTarget.set(...firstShot.look);
         smoothFocusZ = firstShot.focusZ;
         smoothFov = firstShot.fov;
+        smoothBokehMult = firstShot.bokehMult ?? 1.0;
       }
 
       let base = art.assetBase || './';
@@ -1568,17 +1539,19 @@
         tangent: camCurve.getTangent(u),
         focusZ: THREE.MathUtils.lerp(s0.focusZ, s1.focusZ, smoothLocal),
         fov: THREE.MathUtils.lerp(s0.fov, s1.fov, smoothLocal),
-        speed: THREE.MathUtils.lerp(s0.speed, s1.speed, smoothLocal)
+        speed: THREE.MathUtils.lerp(s0.speed, s1.speed, smoothLocal),
+        bokehMult: THREE.MathUtils.lerp(s0.bokehMult ?? 1.0, s1.bokehMult ?? 1.0, smoothLocal)
       };
     }
 
-    // ==================== 导演取景器系统 ====================
+    // ==================== 导演取景器与一键剧照抓拍 ====================
     const directorPanel = document.getElementById('directorPanel');
     const btnDirectorToggle = document.getElementById('btnDirectorToggle');
     const shotSelect = document.getElementById('shotSelect');
     const dirCoordReadout = document.getElementById('dirCoordReadout');
     const uiDirFov = document.getElementById('dirFov');
     const uiDirFocusZ = document.getElementById('dirFocusZ');
+    const uiDirBokehMult = document.getElementById('dirBokehMult');
     const uiDirShotSpeed = document.getElementById('dirShotSpeed');
 
     const dirCamPos = new THREE.Vector3(0, 0, 7.2);
@@ -1587,6 +1560,7 @@
     let dirPitch = 0;
     let dirFocusZ = 0;
     let dirFov = 31.5;
+    let dirBokehMult = 1.0;
     let isDraggingView = false;
     let lastDragX = 0, lastDragY = 0;
     const keys = {};
@@ -1634,6 +1608,7 @@
       dirLookTarget.set(...s.look);
       dirFocusZ = s.focusZ;
       dirFov = s.fov;
+      dirBokehMult = s.bokehMult ?? 1.0;
 
       const delta = new THREE.Vector3().subVectors(dirLookTarget, dirCamPos);
       const len = Math.max(0.001, delta.length());
@@ -1644,6 +1619,8 @@
       document.getElementById('valDirFov').textContent = dirFov.toFixed(1) + '°';
       uiDirFocusZ.value = dirFocusZ.toFixed(2);
       document.getElementById('valDirFocus').textContent = dirFocusZ.toFixed(2) + 'm';
+      uiDirBokehMult.value = dirBokehMult.toFixed(2);
+      document.getElementById('valDirBokehMult').textContent = dirBokehMult.toFixed(2) + 'x';
       uiDirShotSpeed.value = (s.speed ?? 0.40).toFixed(2);
       document.getElementById('valDirSpeed').textContent = (s.speed ?? 0.40).toFixed(2);
 
@@ -1671,6 +1648,7 @@
       directorPanel.classList.remove('collapsed');
       btnDirectorToggle.classList.add('active');
       reticle.classList.add('active');
+      renderCompositionGuides();
       syncDirectorFromProgress(progress);
     }
 
@@ -1707,6 +1685,10 @@
       document.getElementById('valDirFocus').textContent = dirFocusZ.toFixed(2) + 'm';
       applyAnglesToDirLook();
     };
+    uiDirBokehMult.oninput = () => {
+      dirBokehMult = parseFloat(uiDirBokehMult.value);
+      document.getElementById('valDirBokehMult').textContent = dirBokehMult.toFixed(2) + 'x';
+    };
     uiDirShotSpeed.oninput = () => {
       document.getElementById('valDirSpeed').textContent = parseFloat(uiDirShotSpeed.value).toFixed(2);
     };
@@ -1727,6 +1709,7 @@
       s.look = roundVec3(dirLookTarget);
       s.focusZ = Math.round(dirFocusZ * 100) / 100;
       s.fov = Math.round(dirFov * 10) / 10;
+      s.bokehMult = Math.round(dirBokehMult * 100) / 100;
       s.speed = Math.round(parseFloat(uiDirShotSpeed.value) * 100) / 100;
       rebuildSplinesFromConfig();
       shotSelect.value = String(idx);
@@ -1746,6 +1729,7 @@
         look: roundVec3(dirLookTarget),
         focusZ: Math.round(dirFocusZ * 100) / 100,
         fov: Math.round(dirFov * 10) / 10,
+        bokehMult: Math.round(dirBokehMult * 100) / 100,
         speed: Math.round(parseFloat(uiDirShotSpeed.value) * 100) / 100
       };
       shots.splice(idx + 1, 0, newShot);
@@ -1772,6 +1756,53 @@
       syncDirectorFromShot(nextIdx);
       dirStatus.textContent = `已删除关键帧 #${idx + 1}`;
     };
+
+    // v2.3 一键保存 1080p 高清剧照（自动屏蔽取景器辅助线与所有操作按钮）
+    const snapCanvas = document.createElement('canvas');
+    const snapCtx = snapCanvas.getContext('2d', { alpha: false });
+
+    function captureStillSnapshot(includeCaptions) {
+      if (!storyConfig) return;
+      composer.render();
+      const { w: outW, h: outH } = getTargetRecordSize();
+      snapCanvas.width = outW;
+      snapCanvas.height = outH;
+      snapCtx.globalAlpha = 1.0;
+      snapCtx.drawImage(renderer.domElement, 0, 0, outW, outH);
+
+      if (includeCaptions) {
+        if (placardCacheDirty || placardCanvas.width !== outW || placardCanvas.height !== outH) {
+          rebuildPlacardCache(outW, outH);
+        }
+        if (captionCacheDirty || captionCanvas.width !== outW || captionCanvas.height !== outH) {
+          rebuildCaptionCache(outW, outH);
+        }
+        snapCtx.drawImage(placardCanvas, 0, 0);
+        snapCtx.drawImage(captionCanvas, 0, 0);
+      }
+
+      const artId = storyConfig?.artwork?.id || 'visual_reading';
+      const actTag = activeChapterIdx >= 0 ? `act${String(activeChapterIdx + 1).padStart(2, '0')}` : 'still';
+      const cleanTag = includeCaptions ? 'curated' : 'clean';
+      const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(8, 14);
+      const filename = `${artId}_${actTag}_${cleanTag}_${ts}.png`;
+
+      snapCanvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        const tip = `📸 已导出 1080p 剧照：${filename}`;
+        dirStatus.textContent = tip;
+        statusText.textContent = tip;
+      }, 'image/png');
+    }
+
+    document.getElementById('btnSnapStill').onclick = () => captureStillSnapshot(uiSnapIncludeCaptions.checked);
+    document.getElementById('btnSnapQuick').onclick = () => captureStillSnapshot(uiCaptions.checked);
 
     document.getElementById('btnSaveStory').onclick = async () => {
       if (!storyConfig) return;
@@ -1937,7 +1968,6 @@
       document.getElementById('valLight').textContent = v.toFixed(2);
       layers.forEach(L => L.mat.uniforms.uSpotIntensity.value = v);
     };
-    uiStageBox.onchange = () => { if (theaterGroup) theaterGroup.visible = uiStageBox.checked; };
     uiCaptions.onchange = () => {
       captionBox.classList.toggle('hidden', !uiCaptions.checked);
       placard.classList.toggle('hidden', !uiCaptions.checked);
@@ -2075,7 +2105,7 @@
     let isRecording = false;
     let autoStopAtCycleEnd = false;
     let useFilmRitual = true;
-    let recordPhase = 'idle'; // 'idle' | 'intro' | 'main' | 'outro'
+    let recordPhase = 'idle';
     let ritualTimer = 0;
     let outroAudioFaded = false;
     let activeRecExt = 'mp4';
@@ -2178,7 +2208,6 @@
       placardCacheDirty = false;
     }
 
-    // 美术馆画册图注级字幕缓存：左侧 1.5px 暖金垂线锚点 + 20~24 字窄栏排版
     function rebuildCaptionCache(recW, recH) {
       captionCanvas.width = recW;
       captionCanvas.height = recH;
@@ -2211,7 +2240,6 @@
       const blockTop = recH - padBottom - totalDescH - titleBlockH - actBlockH;
       const blockBottom = recH - padBottom - 2 * scale;
 
-      // 极细暖金结构垂线锚点
       captionCtx.save();
       captionCtx.shadowColor = 'rgba(0, 0, 0, 0.85)';
       captionCtx.shadowBlur = 8 * scale;
@@ -2268,7 +2296,6 @@
           drawCleanShadowText(ctx, subText, cx, cy - 12 * scale, 2.2 * scale, scale, true);
         }
 
-        // 居中极细暖金分隔线
         ctx.shadowBlur = 0;
         ctx.fillStyle = 'rgba(216, 178, 114, 0.72)';
         const ruleW = 42 * scale;
@@ -2307,7 +2334,6 @@
       recCtx.globalAlpha = 1.0;
       recCtx.drawImage(src, 0, 0, recW, recH);
 
-      // 计算片头片尾仪式透明度
       let veilAlpha = 0;
       let cardAlpha = 0;
       let hudFadeMultiplier = 1.0;
@@ -2323,7 +2349,6 @@
 
       updateRitualVisuals(veilAlpha, cardAlpha);
 
-      // 叠加策展铭牌与画册金线字幕（带 6px 呼吸上浮）
       if (uiCaptions.checked && storyConfig && hudFadeMultiplier > 0.01) {
         if (placardCacheDirty || placardCanvas.width !== recW || placardCanvas.height !== recH) {
           rebuildPlacardCache(recW, recH);
@@ -2343,7 +2368,6 @@
         recCtx.globalAlpha = 1.0;
       }
 
-      // 叠入黑场淡入/片名卡/片尾渐黑
       if (veilAlpha > 0.005 || cardAlpha > 0.005) {
         drawIntroTitleCardOnCanvas(recCtx, recW, recH, veilAlpha, cardAlpha);
       }
@@ -2429,6 +2453,7 @@
         smoothLightTarget.set(...s0.look);
         smoothFocusZ = s0.focusZ;
         smoothFov = s0.fov;
+        smoothBokehMult = s0.bokehMult ?? 1.0;
         smoothRoll = 0;
         updateChapterUI(0.0, true);
         if (seamlessBuffer) {
@@ -2554,6 +2579,7 @@
     let smoothRoll = 0;
     let smoothFov = 31.5;
     let smoothFocusZ = 0.0;
+    let smoothBokehMult = 1.0;
 
     function smoothstep(a, b, x) {
       const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -2596,6 +2622,7 @@
         smoothRoll += (0 - smoothRoll) * alpha;
         smoothFov += (dirFov - smoothFov) * alpha;
         smoothFocusZ += (dirFocusZ - smoothFocusZ) * alpha;
+        smoothBokehMult += (dirBokehMult - smoothBokehMult) * alpha;
 
         camera.position.copy(smoothCam);
         camera.lookAt(smoothLook);
@@ -2688,9 +2715,10 @@
         }
 
         smoothFocusZ += (st.focusZ - smoothFocusZ) * (1.0 - Math.exp(-dt * 4.0));
+        smoothBokehMult += (st.bokehMult - smoothBokehMult) * (1.0 - Math.exp(-dt * 4.0));
       }
 
-      const maxBokeh = parseFloat(uiBokeh.value);
+      const maxBokeh = parseFloat(uiBokeh.value) * smoothBokehMult;
       const focusDimMax = parseFloat(uiFocusDim.value);
       const dofActive = modeSelect.value === 'director'
         ? 1.0
@@ -2707,10 +2735,9 @@
         }
 
         const focusErr = Math.abs(L.mesh.position.z - smoothFocusZ);
-        const blur = Math.min(maxBokeh, (focusErr / 3.4) * maxBokeh) * dofActive;
+        const blur = Math.min(0.024, (focusErr / 3.4) * maxBokeh) * dofActive;
         L.mat.uniforms.uBlur.value = blur;
 
-        // 策展焦点呼吸压暗：非焦点层在特写幕平滑退暗 15%~22%
         const dimAmt = Math.min(1.0, focusErr / 3.2) * focusDimMax * dofActive;
         L.mat.uniforms.uFocusDim.value = 1.0 - dimAmt;
       });
