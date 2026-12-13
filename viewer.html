@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>视觉化阅读 · 展陈级 3D 叙事观展引擎 v2.3</title>
+  <title>视觉化阅读 · 展陈级 3D 叙事观展引擎 v2.4</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -462,7 +462,7 @@
 
     <div id="placard">
       <div id="placardTitle" class="placard-title">加载中…</div>
-      <div id="placardMeta" class="placard-meta">Visual Reading Engine v2.3</div>
+      <div id="placardMeta" class="placard-meta">Visual Reading Engine v2.4</div>
     </div>
 
     <div id="captionBox">
@@ -552,7 +552,7 @@
 
   <!-- v2.3 展陈美学与录制控制台（已彻底移除 3D 话剧舞台前框/侧幕/光柱） -->
   <div id="panel" class="side-panel collapsed">
-    <h3>视觉化阅读 · 展陈美学控制台 v2.3</h3>
+    <h3>视觉化阅读 · 展陈美学控制台 v2.4</h3>
     <div id="statusText" class="status">正在读取剧本配置…</div>
 
     <button id="btnPickFiles" class="panel-btn dashed">选择文件（JSON / 图层 / 配乐 多选）</button>
@@ -611,6 +611,11 @@
     <div class="group">
       <label>光学暗角浓度 <span id="valVignette">32%</span></label>
       <input id="vignetteLevel" type="range" min="0" max="0.65" step="0.02" value="0.32" />
+    </div>
+
+    <div class="group">
+      <label>前景边缘净边去雾（消建筑残影） <span id="valAlphaChoke">18%</span></label>
+      <input id="alphaChoke" type="range" min="0" max="0.45" step="0.02" value="0.18" />
     </div>
 
     <div class="group">
@@ -794,6 +799,7 @@
       uniform float uIsBg;
       uniform float uPadding;
       uniform float uAutoKeyWhite;
+      uniform float uAlphaChoke;
       uniform float uBlur;
       uniform float uNearFade;
       uniform float uFocusDim;
@@ -819,6 +825,9 @@
           if (uAutoKeyWhite > 0.5) {
             float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
             c.a *= 1.0 - smoothstep(0.88, 0.98, lum);
+          }
+          if (uAlphaChoke > 0.005) {
+            c.a = smoothstep(uAlphaChoke, min(0.96, uAlphaChoke + 0.62), c.a);
           }
           return c;
         } else {
@@ -917,8 +926,11 @@
     // ==================== Web Audio 无缝交叉循环配乐引擎 ====================
     let audioCtx = null;
     let audioGain = null;
+    let audioFilter = null;
     let audioDestNode = null;
     let audioSource = null;
+    let chapterAudioEnergy = 1.0;
+    let smoothAudioEnergy = 1.0;
     let seamlessBuffer = null;
     let audioEnabled = false;
     let audioLoadedName = '';
@@ -930,9 +942,14 @@
       if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         audioCtx = new Ctx();
+        audioFilter = audioCtx.createBiquadFilter();
+        audioFilter.type = 'lowpass';
+        audioFilter.frequency.value = 18000;
+        audioFilter.Q.value = 0.5;
         audioGain = audioCtx.createGain();
         audioGain.gain.value = parseFloat(uiAudioVol.value);
         audioDestNode = audioCtx.createMediaStreamDestination();
+        audioFilter.connect(audioGain);
         audioGain.connect(audioCtx.destination);
         audioGain.connect(audioDestNode);
       }
@@ -977,7 +994,7 @@
       audioSource = audioCtx.createBufferSource();
       audioSource.buffer = seamlessBuffer;
       audioSource.loop = true;
-      audioSource.connect(audioGain);
+      audioSource.connect(audioFilter);
       const targetVol = parseFloat(uiAudioVol.value);
       audioGain.gain.cancelScheduledValues(audioCtx.currentTime);
       audioGain.gain.setValueAtTime(0.0005, audioCtx.currentTime);
@@ -1149,6 +1166,7 @@
     const uiFocusDim = document.getElementById('focusDim');
     const uiFilmGrain = document.getElementById('filmGrain');
     const uiVignette = document.getElementById('vignetteLevel');
+    const uiAlphaChoke = document.getElementById('alphaChoke');
     const uiGraceBank = document.getElementById('graceBank');
     const uiSpotLevel = document.getElementById('spotLevel');
     const uiCaptions = document.getElementById('showCaptions');
@@ -1360,6 +1378,9 @@
         filmFinishPass.uniforms.uVignette.value = env.vignette;
         document.getElementById('valVignette').textContent = Math.round(env.vignette * 100) + '%';
       }
+      const defaultChoke = env.alphaChoke != null ? env.alphaChoke : (defaultMedium === 'fresco' ? 0.24 : 0.16);
+      uiAlphaChoke.value = defaultChoke;
+      document.getElementById('valAlphaChoke').textContent = Math.round(defaultChoke * 100) + '%';
 
       const keyLightArr = env.keyLightDir || [-0.55, 0.68, 0.72];
       const keyLightVec = new THREE.Vector3(...keyLightArr).normalize();
@@ -1383,6 +1404,7 @@
             uIsBg: { value: def.isBg ? 1.0 : 0.0 },
             uPadding: { value: def.padding ?? (def.isBg ? 1.50 : 1.0) },
             uAutoKeyWhite: { value: uiAutoKey.checked ? 1.0 : 0.0 },
+            uAlphaChoke: { value: parseFloat(uiAlphaChoke.value) },
             uBlur: { value: 0.0 },
             uNearFade: { value: 1.0 },
             uFocusDim: { value: 1.0 },
@@ -1962,6 +1984,11 @@
       document.getElementById('valVignette').textContent = Math.round(v * 100) + '%';
       filmFinishPass.uniforms.uVignette.value = v;
     };
+    uiAlphaChoke.oninput = () => {
+      const v = parseFloat(uiAlphaChoke.value);
+      document.getElementById('valAlphaChoke').textContent = Math.round(v * 100) + '%';
+      layers.forEach(L => L.mat.uniforms.uAlphaChoke.value = v);
+    };
     uiGraceBank.oninput = () => document.getElementById('valGraceBank').textContent = parseFloat(uiGraceBank.value).toFixed(2);
     uiSpotLevel.oninput = () => {
       const v = parseFloat(uiSpotLevel.value);
@@ -2519,6 +2546,7 @@
       if (idx !== activeChapterIdx && chapters[idx]) {
         activeChapterIdx = idx;
         const c = chapters[idx];
+        chapterAudioEnergy = THREE.MathUtils.clamp(c.audioEnergy ?? 1.0, 0.55, 1.25);
         const nextData = {
           act: c.act || `ACT ${String(idx + 1).padStart(2, '0')} / ${String(chapters.length).padStart(2, '0')}`,
           title: c.title || '',
@@ -2745,6 +2773,18 @@
       if (dustPoints) {
         dustPoints.rotation.y = Math.sin(elapsed * 0.04) * 0.02;
         dustPoints.position.y = Math.sin(elapsed * 0.12) * 0.03;
+      }
+
+      // v2.4 章节动态声场呼吸（仅在非片头片尾静音过渡期间温和调制）
+      if (audioEnabled && audioCtx && audioFilter && audioGain && recordPhase !== 'intro' && recordPhase !== 'outro') {
+        smoothAudioEnergy += (chapterAudioEnergy - smoothAudioEnergy) * (1.0 - Math.exp(-dt * 1.8));
+        const baseVol = parseFloat(uiAudioVol.value);
+        const targetGain = THREE.MathUtils.clamp(baseVol * smoothAudioEnergy, 0.001, 1.0);
+        const targetFreq = smoothAudioEnergy < 0.95
+          ? THREE.MathUtils.lerp(4200, 18000, THREE.MathUtils.clamp((smoothAudioEnergy - 0.55) / 0.40, 0, 1))
+          : 18000;
+        audioGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.25);
+        audioFilter.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.35);
       }
 
       const pct = Math.round(progress * 100);
